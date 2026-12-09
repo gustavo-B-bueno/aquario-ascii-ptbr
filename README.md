@@ -122,7 +122,7 @@ Em `.aquario-ascii`, dentro da sua pasta de usuário. O programa grava a cada 30
 
 - `py -m unittest` roda os testes da simulação, sem abrir janela.
 - `py janela_windows.py` abre o aquário de verdade no Windows por alguns segundos e testa bandeja, atalhos, captura de tela e GIF.
-- A cada envio, o GitHub roda os testes no Linux e no Windows. Ao publicar uma tag como `v1.6.0`, ele monta o `.exe` e cria a versão.
+- A cada envio, o GitHub roda os testes no Linux e no Windows. Ao publicar uma release no GitHub, ele monta o `.exe` e anexa o `.exe` e o `.pyw` a ela.
 
 ## Inspiração
 

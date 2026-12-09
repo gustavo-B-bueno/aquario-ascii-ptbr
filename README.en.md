@@ -124,7 +124,7 @@ In `.aquario-ascii`, inside your user folder. The program saves every 30 seconds
 
 - `py -m unittest` runs the simulation tests without opening a window.
 - `py janela_windows.py` opens the real aquarium on Windows for a few seconds and tests the tray icon, shortcuts, screen capture and GIF.
-- On every push, GitHub runs the tests on Linux and Windows. Pushing a tag like `v1.6.0` builds the `.exe` and creates the release.
+- On every push, GitHub runs the tests on Linux and Windows. Publishing a release on GitHub builds the `.exe` and attaches the `.exe` and `.pyw` to it.
 
 The code and its comments are in Portuguese; the user interface is available in both languages.
 

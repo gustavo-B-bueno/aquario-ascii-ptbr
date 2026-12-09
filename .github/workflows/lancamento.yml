@@ -1,28 +1,37 @@
 name: Lançamento
 
-# Ao enviar uma tag como v1.6.0, monta o AquarioASCII.exe e publica a versão.
+# Ao publicar uma release (tag 1.6.0 ou v1.6.0), monta o AquarioASCII.exe
+# e anexa o .exe e o .pyw a ela. Também dá para rodar à mão, informando a tag.
 on:
-  push:
-    tags: ["v*"]
+  release:
+    types: [published]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag da release (ex.: 1.6.0)"
+        required: true
 
 permissions:
   contents: write
+
+env:
+  TAG: ${{ github.event.release.tag_name || github.event.inputs.tag }}
 
 jobs:
   exe:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Testes
         run: python -m unittest
       - name: Confere se a tag bate com a VERSAO do programa
-        if: startsWith(github.ref, 'refs/tags/')
         shell: bash
-        run: grep -q "^VERSAO = \"${GITHUB_REF_NAME#v}\"" aquario.pyw
+        run: grep -q "^VERSAO = \"${TAG#v}\"" aquario.pyw
       - name: Monta o .exe
         run: |
           python -m pip install pyinstaller
@@ -31,15 +40,10 @@ jobs:
       - name: Testa se o .exe abre
         shell: bash
         run: dist/AquarioASCII.exe status
-      - name: Publica
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Anexa à release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ env.TAG }}
           files: |
             dist/AquarioASCII.exe
             aquario.pyw
-          generate_release_notes: true
-      - uses: actions/upload-artifact@v4
-        with:
-          name: AquarioASCII
-          path: dist/AquarioASCII.exe
