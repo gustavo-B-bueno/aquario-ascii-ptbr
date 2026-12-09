@@ -1,7 +1,7 @@
 """Teste de fumaca no Windows: abre o aquario de verdade por alguns segundos.
 
 Exercita o que so existe no Windows (bandeja, atalhos, leitura de CPU,
-captura de tela, GIF) e grava o resultado em saida/. Uso: py teste_janela.py
+captura de tela, GIF) e grava o resultado em saida/. Uso: py janela_windows.py
 """
 import importlib.machinery
 import importlib.util
@@ -23,6 +23,9 @@ aq.Atualizador.procurar = lambda *a: False   # sem internet no teste
 aq.Clima.manter = lambda *a: None
 
 resultado, falhas = {}, []
+import tkinter.messagebox as caixas           # uma caixa de dialogo travaria o teste
+for nome in ("showinfo", "showwarning", "showerror"):
+    setattr(caixas, nome, lambda *a, n=nome, **k: falhas.append("dialogo %s: %s" % (n, a)))
 
 
 def medir(nome, f):
@@ -97,6 +100,10 @@ def terminar():
     resultado["falhas"] = falhas
     (SAIDA / "resultado.json").write_text(json.dumps(resultado, indent=2, ensure_ascii=False), "utf-8")
     j.sair()
+    foto = SAIDA / "janela.png"
+    if foto.exists():                         # a imagem vai no registro, em base64
+        import base64
+        print("FOTO-INICIO" + base64.b64encode(foto.read_bytes()).decode() + "FOTO-FIM")
 
 
 j.raiz.after(2500, testar)

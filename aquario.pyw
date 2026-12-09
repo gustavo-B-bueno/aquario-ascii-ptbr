@@ -855,6 +855,9 @@ class Bandeja:
                         ("titulo", w.WCHAR * 64), ("info_flags", w.DWORD), ("guid", ctypes.c_byte * 16),
                         ("icone_balao", w.HICON)]
         self.chamadas = (ao_clicar, ao_menu, ao_atalho)
+        u.RegisterWindowMessageW.argtypes, u.RegisterWindowMessageW.restype = [w.LPCWSTR], w.UINT
+        self.recriada = u.RegisterWindowMessageW("TaskbarCreated")
+        self.aviso = None                     # o Windows ja manda mensagens enquanto a janela nasce
         self.proc = Proc(self._proc)          # guardar a referencia: senao o Python apaga
         k.GetModuleHandleW.restype, k.GetModuleHandleW.argtypes = w.HMODULE, [w.LPCWSTR]
         inst = k.GetModuleHandleW(None)
@@ -866,8 +869,6 @@ class Bandeja:
         self.hwnd = u.CreateWindowExW(0, "AquarioASCIIBandeja", "Aquario ASCII", 0, 0, 0, 0, 0, None, None, inst, None)
         if not self.hwnd:
             raise OSError("não consegui criar a janela da bandeja")
-        u.RegisterWindowMessageW.argtypes, u.RegisterWindowMessageW.restype = [w.LPCWSTR], w.UINT
-        self.recriada = u.RegisterWindowMessageW("TaskbarCreated")
         u.LoadImageW.restype = w.HANDLE
         u.LoadImageW.argtypes = [w.HINSTANCE, w.LPCWSTR, w.UINT, ctypes.c_int, ctypes.c_int, w.UINT]
         ico = u.LoadImageW(None, str(icone), 1, 16, 16, 0x10) if icone else None
@@ -896,7 +897,7 @@ class Bandeja:
             if msg == 0x0312:                 # WM_HOTKEY
                 self.chamadas[2](wp)
                 return 0
-            if msg == self.recriada:          # o Explorer reiniciou: o icone some, entao volta
+            if msg == self.recriada and self.aviso:   # o Explorer reiniciou: o icone some, entao volta
                 self.shell.Shell_NotifyIconW(0, self.c.byref(self.aviso))
         except Exception:
             anotar_erro()
@@ -3322,7 +3323,7 @@ class Janela:
         import winreg
         from tkinter import messagebox
         try:
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, self.RUN, 0, winreg.KEY_SET_VALUE) as k:
+            with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, self.RUN, 0, winreg.KEY_SET_VALUE) as k:
                 if self.autostart():
                     winreg.DeleteValue(k, "AquarioASCII")
                     return
@@ -3334,7 +3335,8 @@ class Janela:
                                          programa())
                 winreg.SetValueEx(k, "AquarioASCII", 0, winreg.REG_SZ, cmd)
         except OSError as erro:
-            messagebox.showerror("Aquário ASCII", "Não consegui alterar: %s" % erro)
+            anotar_erro()
+            messagebox.showerror("Aquário ASCII", "Não consegui alterar: %s" % erro, parent=self.raiz)
 
     def tela_cheia(self):
         """Verdadeiro quando ha jogo, video ou apresentacao em tela cheia."""
