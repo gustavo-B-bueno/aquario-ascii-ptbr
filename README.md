@@ -16,6 +16,7 @@ Precisa do Python 3.8 ou mais novo, com a opção **tcl/tk and IDLE** marcada na
 | Abrir no terminal | `py aquario.pyw --terminal` |
 | Jogar comida no aquário aberto | `py aquario.pyw alimentar` |
 | Ver como os peixes estão | `py aquario.pyw status` |
+| Atualizar pelo terminal | `py aquario.pyw atualizar` |
 
 Passe o mouse no aquário para ver o painel e os botões. Arraste pela areia para mover e pelas bordas para esticar.
 
@@ -74,6 +75,14 @@ Passe o mouse no aquário para ver o painel e os botões. Arraste pela areia par
 - Esconde-se quando há um jogo ou vídeo em tela cheia
 - Pode iniciar junto com o Windows
 
+## Atualização
+
+Em `[menu]` > **Atualização** > **Procurar agora**, o programa confere se há uma versão mais nova aqui no GitHub. Se houver, ele mostra a novidade, troca o próprio arquivo e abre de novo, com os peixes intactos.
+
+- Por padrão, ele também procura sozinho uma vez por dia e avisa no aquário. Dá para desligar no mesmo menu.
+- Antes de trocar, ele confere se o arquivo baixado é mesmo o do aquário e se não tem erros.
+- A versão anterior fica guardada como `aquario.pyw.anterior`, e o menu oferece **Voltar para a versão anterior**.
+
 ## Moedas
 
 | Ganha | | Gasta | |
@@ -88,7 +97,10 @@ Passe o mouse no aquário para ver o painel e os botões. Arraste pela areia par
 
 ## Internet e privacidade
 
-O programa só acessa a internet se você escolher uma cidade para o clima. Nesse caso, ele envia o nome e as coordenadas da cidade ao [Open-Meteo](https://open-meteo.com/), que fornece os dados. Sem cidade, nada sai do computador.
+O programa acessa a internet em dois casos:
+
+- **Clima:** só se você escolher uma cidade. Ele envia o nome e as coordenadas dela ao [Open-Meteo](https://open-meteo.com/).
+- **Atualização:** quando você pede, ou uma vez por dia se a opção estiver ligada. Ele só baixa o `aquario.pyw` deste repositório no GitHub e não envia nada seu.
 
 As reações ao PC usam apenas níveis: há quanto tempo houve atividade, se um botão do mouse foi apertado, o uso de CPU e memória, o estado da internet segundo o Windows e o volume de saída. O programa não lê teclas, não grava áudio e não guarda nenhuma dessas leituras.
 

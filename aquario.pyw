@@ -7,6 +7,7 @@ So usa a biblioteca padrao do Python (3.8 ou mais novo).
   python aquario.pyw --terminal        roda dentro do terminal
   python aquario.pyw alimentar         joga comida no aquario que ja esta aberto
   python aquario.pyw status            mostra como os peixes estao
+  python aquario.pyw atualizar         baixa a versao mais nova do GitHub
 
 O save fica em  <sua pasta de usuario>/.aquario-ascii/save.json
 """
@@ -20,6 +21,9 @@ import sys
 import time
 from functools import lru_cache
 from pathlib import Path
+
+VERSAO = "1.5.0"                  # suba a cada envio ao GitHub: e o que o atualizador compara
+REPOSITORIO = "gustavo-B-bueno/aquario-ascii-ptbr"
 
 # ------------------------------------------------------------------ ajustes
 FPS = 30
@@ -92,7 +96,8 @@ CONFIG_PADRAO = {"pos": None, "escala": 1.0, "fundo": "transparente",
                  "pos_relogio": [.5, 0.0], "travado": False,
                  "tema": "recife", "cardume": True, "comida_auto": [], "cidade": None,
                  "reacoes": None, "fps": 60, "agua": "salgada", "chao": "areia",
-                 "algas": "medias", "tipos_alga": ["fita", "arbusto", "folha"], "efeitos": None}
+                 "algas": "medias", "tipos_alga": ["fita", "arbusto", "folha"], "efeitos": None,
+                 "atualizar_auto": True, "ult_verificacao": 0}
 EFEITOS = {"raios": "Raios de luz", "particulas": "Partículas na água",
            "bolhas": "Bolhas", "brilho": "Brilho nos peixes"}
 AGUAS = {"salgada": "Água salgada", "doce": "Água doce"}
@@ -477,6 +482,103 @@ class Peixe:
         return len(self.linhas(terminal)) * (1.0 if terminal else self.tam) / 2
 
 
+# --------------------------------------------------------------- atualizacao
+def ler_versao(texto):
+    """Acha a linha VERSAO = "x.y.z" e devolve (x, y, z), ou None."""
+    import re
+    m = re.search(r'^VERSAO = "(\d+)\.(\d+)\.(\d+)"', texto, re.M)
+    return tuple(map(int, m.groups())) if m else None
+
+
+def nome_versao(v):
+    return ".".join(map(str, v))
+
+
+def instalar_codigo(texto, destino):
+    """Troca o programa pelo texto novo, guardando o atual como .anterior.
+
+    Antes de trocar, confere se o texto e mesmo deste programa e se o Python
+    consegue le-lo. Se algo der errado, o arquivo atual fica como estava.
+    """
+    destino = Path(destino)
+    if not ler_versao(texto) or "class Aquario" not in texto:
+        raise ValueError("o arquivo baixado não é do Aquário ASCII")
+    compile(texto, str(destino), "exec")      # erro de sintaxe para aqui
+    novo, anterior = destino.with_name(destino.name + ".novo"), destino.with_name(destino.name + ".anterior")
+    novo.write_text(texto, encoding="utf-8")
+    try:
+        import shutil
+        shutil.copy2(destino, anterior)
+        os.replace(novo, destino)
+    finally:
+        if novo.exists():
+            novo.unlink()
+    return anterior
+
+
+class Atualizador:
+    """Procura no GitHub uma versao mais nova deste arquivo.
+
+    So acessa a internet quando voce pede ou, se a opcao estiver ligada, uma
+    vez por dia. Baixa apenas o aquario.pyw do repositorio oficial.
+    """
+    ARQUIVO = "https://raw.githubusercontent.com/%s/main/aquario.pyw" % REPOSITORIO
+    COMMITS = "https://api.github.com/repos/%s/commits?path=aquario.pyw&per_page=1" % REPOSITORIO
+
+    def __init__(self):
+        self.ocupado = False
+        self.resposta = None          # ("nova", versao, texto, novidade), ("em_dia",) ou ("erro", motivo)
+        self.disponivel = None        # a ultima ("nova", ...) encontrada
+        self.manual = False
+
+    @staticmethod
+    def _baixar(url):
+        from urllib.request import Request, urlopen
+        pedido = Request(url, headers={"User-Agent": "aquario-ascii", "Cache-Control": "no-cache"})
+        with urlopen(pedido, timeout=15) as r:
+            return r.read(3_000_000).decode("utf-8")
+
+    def procurar(self, manual):
+        if self.ocupado:
+            return False
+        import threading
+        self.ocupado, self.manual = True, manual
+        threading.Thread(target=self._procurar, daemon=True).start()
+        return True
+
+    def _procurar(self):
+        try:
+            texto = self._baixar(self.ARQUIVO)
+            versao = ler_versao(texto)
+            if not versao:
+                self.resposta = ("erro", "não reconheci o arquivo do GitHub")
+            elif versao <= ler_versao('VERSAO = "%s"' % VERSAO):
+                self.resposta = ("em_dia",)
+            else:
+                novidade = ""
+                try:                          # a mensagem do ultimo envio, so para mostrar
+                    c = json.loads(self._baixar(self.COMMITS))
+                    novidade = c[0]["commit"]["message"].splitlines()[0][:90]
+                except Exception:
+                    pass
+                self.resposta = self.disponivel = ("nova", versao, texto, novidade)
+        except Exception as e:                # sem internet, GitHub fora do ar...
+            self.resposta = ("erro", "sem conexão com o GitHub (%s)" % type(e).__name__)
+        finally:
+            self.ocupado = False
+
+
+def reabrir(argumentos=()):
+    """Abre de novo este programa; o novo processo espera este fechar."""
+    import subprocess
+    exe = sys.executable
+    if WINDOWS and not getattr(sys, "frozen", False):
+        w = Path(exe).with_name("pythonw.exe")
+        exe = str(w) if w.exists() else exe
+    cmd = [exe] if getattr(sys, "frozen", False) else [exe, str(Path(__file__).resolve())]
+    subprocess.Popen(cmd + ["--reabrir"] + list(argumentos), close_fds=True)
+
+
 # -------------------------------------------------------------------- clima
 class Clima:
     """Temperatura e umidade pelo Open-Meteo (gratuito, sem cadastro).
@@ -633,6 +735,8 @@ class Aquario:
         v = c["reacoes"] if isinstance(c["reacoes"], dict) else {}
         c["reacoes"] = {k: v[k] if isinstance(v.get(k), bool) else ligada for k, (_, ligada) in REACOES.items()}
         c["fps"] = c["fps"] if c["fps"] in (30, 60) else 60
+        c["atualizar_auto"] = c["atualizar_auto"] is not False
+        c["ult_verificacao"] = _numero(c["ult_verificacao"], 0, 0, 1e11)
         for chave, opcoes, padrao in (("agua", AGUAS, "salgada"), ("chao", CHAOS, "areia"),
                                       ("algas", DENSIDADES, "medias")):
             c[chave] = c[chave] if isinstance(c[chave], str) and c[chave] in opcoes else padrao
@@ -2011,6 +2115,7 @@ class Janela:
         self.mouse_dentro, self.novo_ret, self.seta_atual = False, None, ""
         self.movendo = None                   # "relogio" ou o enfeite que segue o mouse
         self.maquina, self.prox_leitura = None, 0.0
+        self.atualizador = Atualizador()
         self.fps, self.custo = self.aq.config["fps"], 0.0
         if WINDOWS:                           # relogio do Windows com precisao de 1 ms
             try:
@@ -2500,6 +2605,19 @@ class Janela:
             g.add_separator()
             caixa(g, "Iniciar com o Windows", self.autostart(), self.alternar_autostart)
 
+        g = grupo(m, "Atualização")
+        g.add_command(label="    Aquário ASCII %s" % VERSAO, state="disabled")
+        nova = self.atualizador.disponivel
+        if nova:
+            item(g, "Instalar a versão %s" % nome_versao(nova[1]), self.instalar)
+        item(g, "Procurando..." if self.atualizador.ocupado else "Procurar agora",
+             lambda: self.atualizador.procurar(True), "disabled" if self.atualizador.ocupado else "normal")
+        caixa(g, "Procurar sozinho uma vez por dia", cfg["atualizar_auto"], liga("atualizar_auto"))
+        anterior = Path(__file__).resolve().with_name(Path(__file__).name + ".anterior")
+        if anterior.exists() and not getattr(sys, "frozen", False):
+            g.add_separator()
+            item(g, "Voltar para a versão anterior...", lambda: self.voltar_versao(anterior))
+
         m.add_separator()
         item(m, "Salvar e sair", self.sair)
         try:
@@ -2637,6 +2755,7 @@ class Janela:
             self.lento = 0
             if ler_pedido():
                 self.aq.alimentar()
+            self.cuidar_atualizacao()
             cheia = bool(self.aq.config["topo"]) and self.tela_cheia()
             if cheia != self.oculto:
                 self.oculto = cheia
@@ -2730,6 +2849,72 @@ class Janela:
             self.maquina = None
             self.aq.sentir()
             self.aq.som = 0.0
+
+    def cuidar_atualizacao(self):
+        """Chamado a cada 2 s: dispara a busca diaria e trata a resposta."""
+        at, cfg = self.atualizador, self.aq.config
+        dia = time.time() - cfg["ult_verificacao"] > 86400
+        if cfg["atualizar_auto"] and dia and self.aq.t > 30 and not at.ocupado and not at.resposta:
+            cfg["ult_verificacao"] = int(time.time())
+            at.procurar(False)
+        resposta, at.resposta = at.resposta, None
+        if not resposta:
+            return
+        if resposta[0] == "nova":
+            texto = "Versão %s disponível" % nome_versao(resposta[1])
+            if at.manual:
+                self.perguntar_instalar(resposta)
+            else:
+                self.aq.avisar(texto + ", veja no menu")
+        elif at.manual:
+            from tkinter import messagebox
+            if resposta[0] == "em_dia":
+                messagebox.showinfo("Atualização", "Você já está na versão mais nova (%s)." % VERSAO,
+                                    parent=self.raiz)
+            else:
+                messagebox.showwarning("Atualização", "Não consegui procurar: %s." % resposta[1],
+                                       parent=self.raiz)
+
+    def perguntar_instalar(self, nova):
+        from tkinter import messagebox
+        texto = "Versão %s disponível (você tem a %s)." % (nome_versao(nova[1]), VERSAO)
+        if nova[3]:
+            texto += "\n\nNovidade: " + nova[3]
+        texto += "\n\nInstalar agora? O aquário fecha e abre de novo, e seus peixes continuam."
+        if messagebox.askyesno("Atualização", texto, parent=self.raiz):
+            self.instalar()
+
+    def instalar(self):
+        from tkinter import messagebox
+        nova = self.atualizador.disponivel
+        if getattr(sys, "frozen", False):
+            messagebox.showinfo("Atualização", "Esta é a versão .exe: baixe a nova no GitHub.\n"
+                                "https://github.com/%s/releases" % REPOSITORIO, parent=self.raiz)
+            return
+        try:
+            instalar_codigo(nova[2], Path(__file__).resolve())
+        except (OSError, ValueError, SyntaxError) as e:
+            anotar_erro()
+            messagebox.showerror("Atualização", "Não consegui instalar: %s" % e, parent=self.raiz)
+            return
+        self.reiniciar()
+
+    def voltar_versao(self, anterior):
+        from tkinter import messagebox
+        if not messagebox.askyesno("Versão anterior", "Voltar para a versão que estava antes da última "
+                                   "atualização? O aquário fecha e abre de novo.", parent=self.raiz):
+            return
+        try:
+            instalar_codigo(anterior.read_text(encoding="utf-8"), Path(__file__).resolve())
+        except (OSError, ValueError, SyntaxError) as e:
+            messagebox.showerror("Versão anterior", "Não consegui voltar: %s" % e, parent=self.raiz)
+            return
+        self.reiniciar()
+
+    def reiniciar(self):
+        self.aq.salvar()
+        reabrir()
+        self.sair()
 
     def tocar_sino(self):
         if self.aq.sino:
@@ -2932,13 +3117,41 @@ def anotar_erro():
         pass
 
 
+def atualizar_pelo_terminal():
+    if travar() is None:
+        return print("Feche o aquário antes de atualizar pelo terminal.")
+    at = Atualizador()
+    print("Procurando no GitHub...")
+    at._procurar()
+    r = at.resposta
+    if r[0] == "em_dia":
+        return print("Você já está na versão mais nova (%s)." % VERSAO)
+    if r[0] == "erro":
+        return print("Não consegui procurar: %s." % r[1])
+    print("Versão %s disponível (você tem a %s). %s" % (nome_versao(r[1]), VERSAO, r[3]))
+    if input("Instalar? [s/N] ").strip().lower().startswith("s"):
+        instalar_codigo(r[2], Path(__file__).resolve())
+        print("Pronto! Abra o aquário de novo.")
+
+
 def main():
     arg = sys.argv[1] if len(sys.argv) > 1 else ""
     if arg == "status":
         return status()
+    reaberto = "--reabrir" in sys.argv
+    if reaberto:
+        sys.argv.remove("--reabrir")
+        arg = sys.argv[1] if len(sys.argv) > 1 else ""
+    if arg == "atualizar":
+        return atualizar_pelo_terminal()
     if arg not in ("", "--terminal", "alimentar"):
         return print(__doc__)
     trava = travar()
+    for _ in range(40 if reaberto else 0):    # espera a versao antiga terminar de fechar
+        if trava:
+            break
+        time.sleep(.25)
+        trava = travar()
     if arg == "alimentar":
         if trava:
             return print("O aquário não está aberto.")

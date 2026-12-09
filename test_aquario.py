@@ -367,6 +367,54 @@ class Novidades(Base):
                          (60, "salgada", list(aq.TIPOS_ALGA), True))
 
 
+class Atualizacao(Base):
+    def setUp(self):
+        super().setUp()
+        self.pasta = Path(tempfile.mkdtemp())
+        self.prog = self.pasta / "aquario.pyw"
+        self.prog.write_text(Path(__file__).with_name("aquario.pyw").read_text("utf-8"), "utf-8")
+
+    def tearDown(self):
+        shutil.rmtree(self.pasta, ignore_errors=True)
+
+    def versao(self, v):
+        return self.prog.read_text("utf-8").replace('VERSAO = "%s"' % aq.VERSAO, 'VERSAO = "%s"' % v)
+
+    def test_le_e_compara_versoes(self):
+        self.assertEqual(aq.ler_versao('x\nVERSAO = "1.10.2"\n'), (1, 10, 2))
+        self.assertIsNone(aq.ler_versao("nada aqui"))
+        self.assertGreater((1, 10, 0), (1, 9, 9))
+
+    def test_procura_sem_baixar_de_verdade(self):
+        at = aq.Atualizador()
+        commit = json.dumps([{"commit": {"message": "Peixes voadores\n\ndetalhes"}}])
+        with mock.patch.object(aq.Atualizador, "_baixar", side_effect=[self.versao("99.0.0"), commit]):
+            at._procurar()
+        self.assertEqual(at.resposta[:2], ("nova", (99, 0, 0)))
+        self.assertEqual(at.resposta[3], "Peixes voadores")
+        with mock.patch.object(aq.Atualizador, "_baixar", return_value=self.versao(aq.VERSAO)):
+            at._procurar()
+        self.assertEqual(at.resposta, ("em_dia",))
+        with mock.patch.object(aq.Atualizador, "_baixar", side_effect=OSError()):
+            at._procurar()
+        self.assertEqual(at.resposta[0], "erro")
+
+    def test_instala_e_guarda_a_anterior(self):
+        antigo = self.prog.read_text("utf-8")
+        anterior = aq.instalar_codigo(self.versao("99.0.0"), self.prog)
+        self.assertEqual(aq.ler_versao(self.prog.read_text("utf-8")), (99, 0, 0))
+        self.assertEqual(anterior.read_text("utf-8"), antigo)
+        self.assertEqual(sorted(x.name for x in self.pasta.iterdir()), ["aquario.pyw", "aquario.pyw.anterior"])
+
+    def test_recusa_arquivo_ruim(self):
+        antigo = self.prog.read_text("utf-8")
+        for ruim in ("<html>erro 404</html>", self.versao("99.0.0") + "\ndef (:\n"):
+            with self.assertRaises((ValueError, SyntaxError)):
+                aq.instalar_codigo(ruim, self.prog)
+        self.assertEqual(self.prog.read_text("utf-8"), antigo)
+        self.assertEqual([x.name for x in self.pasta.iterdir()], ["aquario.pyw"])
+
+
 class ClimaTeste(Base):
     def responder(self, *respostas):
         return mock.patch.object(aq.Clima, "_json", staticmethod(mock.Mock(side_effect=respostas)))
