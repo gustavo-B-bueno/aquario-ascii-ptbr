@@ -10,8 +10,10 @@ Um aquário animado, feito só de caracteres, que mora no canto da área de trab
 
 ## Baixar
 
-- **Mais fácil:** baixe o `AquarioASCII.exe` na página de [versões publicadas](../../releases/latest) e dê dois cliques. Não precisa instalar nada.
-- **Com Python:** baixe o `aquario.pyw` e dê dois cliques. Precisa do Python 3.8 ou mais novo, com a opção **tcl/tk and IDLE** marcada na instalação.
+Na página da [última versão](../../releases/latest) há dois arquivos. Escolha um:
+
+- **`AquarioASCII.exe`:** o mais fácil. Dois cliques e pronto, não precisa instalar nada.
+- **`aquario.pyw`:** mais leve e abre mais rápido. Dê dois cliques. Precisa do Python 3.8 ou mais novo, com a opção **tcl/tk and IDLE** marcada na instalação.
 
 O Windows pode avisar que o `.exe` é de um editor desconhecido. Isso acontece porque ele não tem assinatura digital paga. O código é todo aberto aqui no repositório.
 
