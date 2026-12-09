@@ -22,7 +22,7 @@ import time
 from functools import lru_cache
 from pathlib import Path
 
-VERSAO = "1.5.0"                  # suba a cada envio ao GitHub: e o que o atualizador compara
+VERSAO = "1.5.1"                  # suba a cada envio ao GitHub: e o que o atualizador compara
 REPOSITORIO = "gustavo-B-bueno/aquario-ascii-ptbr"
 
 # ------------------------------------------------------------------ ajustes
@@ -2463,29 +2463,33 @@ class Janela:
 
         solto = "disabled" if cfg["travado"] else "normal"
         m = grupo(self.raiz)
-        m.add_command(label="><> %s, %s   $%d" % (p.nome, FASES[p.fase][1], aq.moedas), state="disabled")
+        m.add_command(label="><> %s, %s" % (p.nome, FASES[p.fase][1]), state="disabled")
         m.add_separator()
+
+        # -- o dia a dia: so aparece o que da para fazer agora
         item(m, "Alimentar", aq.alimentar)
         item(m, "Fazer carinho", lambda: aq.carinho(p))
         preco(m, "Dar um camarão", PRECO_CAMARAO, aq.dar_camarao)
         if aq.garrafa():
             item(m, "Abrir a garrafa!", aq.abrir_garrafa)
-        item(m, "Limpar a água (%d%% suja)" % aq.sujeira, aq.limpar, "normal" if aq.sujeira >= 5 else "disabled")
-        item(m, "Podar as algas (%d%% altas)" % aq.mato, aq.podar, "normal" if aq.mato >= 5 else "disabled")
+        if aq.sujeira >= 5:
+            item(m, "Limpar a água (%d%% suja)" % aq.sujeira, aq.limpar)
+        if aq.mato >= 5:
+            item(m, "Podar as algas (%d%% altas)" % aq.mato, aq.podar)
+        nova = self.atualizador.disponivel
+        if nova:
+            item(m, "Instalar a versão %s" % nome_versao(nova[1]), self.instalar)
         m.add_separator()
 
-        g = grupo(m, "Foco")
-        if aq.sessao:
-            item(g, "Cancelar " + aq.sessao["tipo"], lambda: setattr(aq, "sessao", None))
-            g.add_separator()
-        for minutos in (15, 25, 50):
-            item(g, "Focar %d min (ganha $%d)" % (minutos, minutos), lambda n=minutos: aq.iniciar_foco(n))
-
+        # -- peixes: cuidar dos que voce ja tem
         g = grupo(m, "Peixes")
         for q in aq.peixes:
             escolha(g, "%s, %s %s, %s%s" % (q.nome, ESPECIES[q.especie][0].lower(), FASES[q.fase][1],
                                             JEITOS[q.jeito], " *" if q.lendario else ""), q is p,
                     lambda q=q: setattr(self, "foco", q))
+        if aq.ovo:
+            falta = max(1, math.ceil((aq.ovo["nasce"] - time.time()) / 60))
+            item(g, "Ovo: nasce em %d min" % falta, None, "disabled")
         g.add_separator()
         item(g, "Renomear " + p.nome + "...", lambda: self.renomear(p))
         item(g, "Aumentar " + p.nome, lambda: aq.redimensionar(p, .1))
@@ -2493,56 +2497,48 @@ class Janela:
         item(g, "Soltar " + p.nome + " no mar...", lambda: self.soltar_no_mar(p),
              "normal" if len(aq.peixes) > 1 else "disabled")
         g.add_separator()
-        c = grupo(g, "Novo peixe (%d de %d)" % (len(aq.peixes), MAX_PEIXES), "normal" if aq.vagas() > 0 else "disabled")
-        for k, (nome, valor, _, _, _, faz) in ESPECIES.items():
-            preco(c, nome + ", " + faz, valor, lambda k=k: self.novo(k))
-        if aq.ovo:
-            falta = max(1, math.ceil((aq.ovo["nasce"] - time.time()) / 60))
-            item(g, "Ovo: nasce em %d min" % falta, None, "disabled")
-        else:
-            preco(g, "Formar casal, 2 adultos felizes", PRECO_CASAL, aq.formar_casal, bool(aq.casal()))
-        preco(g, "Isca para visitantes", PRECO_ISCA, aq.jogar_isca, not aq.visita and aq.prox_visita > 6)
-        c = grupo(g, "Brinquedos")
-        for k, (nome, valor) in BRINQUEDOS.items():
-            if k in aq.brinquedos:
-                caixa(c, nome, aq.brinquedos[k]["visivel"], lambda k=k: self.mostrar_brinquedo(k))
-            else:
-                preco(c, nome, valor, lambda k=k: aq.comprar_brinquedo(k))
-        g.add_separator()
         caixa(g, "Nadar em cardume", cfg["cardume"], liga("cardume"))
 
-        g = grupo(m, "Conquistas (%d de %d)" % (len(aq.conquistas), len(CONQUISTAS)))
-        for k, (nome, desc, secreta, _) in CONQUISTAS.items():
-            tem = k in aq.conquistas
-            caixa(g, "???: conquista secreta" if secreta and not tem else nome + ": " + desc, tem, None)
+        # -- loja: tudo o que custa moedas
+        g = grupo(m, "Loja   $%d" % aq.moedas)
+        c = grupo(g, "Peixe novo (%d de %d)" % (len(aq.peixes), MAX_PEIXES), "normal" if aq.vagas() > 0 else "disabled")
+        for k, (nome, valor, _, _, _, faz) in ESPECIES.items():
+            preco(c, nome + ", " + faz, valor, lambda k=k: self.novo(k))
+        preco(g, "Formar casal", PRECO_CASAL, aq.formar_casal, bool(aq.casal()))
+        preco(g, "Isca para visitantes", PRECO_ISCA, aq.jogar_isca, not aq.visita and aq.prox_visita > 6)
+        g.add_separator()
+        for titulo, catalogo, tem, comprar in (
+                ("Brinquedos", {k: v[:2] for k, v in BRINQUEDOS.items()}, aq.brinquedos, aq.comprar_brinquedo),
+                ("Enfeites", {k: v[:2] for k, v in ENFEITES.items()}, aq.enfeites, self.por_enfeite),
+                ("Temas", {k: v[:2] for k, v in TEMAS.items() if v[1]}, aq.temas, self.por_tema)):
+            c = grupo(g, titulo)
+            for k, (nome, valor) in catalogo.items():
+                if k in tem:
+                    item(c, nome + ", já é seu", None, "disabled")
+                else:
+                    preco(c, nome, valor, lambda k=k, f=comprar: f(k))
 
-        m.add_separator()
-        g = grupo(m, "Aparência")
+        # -- aquario: tudo o que muda o visual
+        g = grupo(m, "Aquário")
         c = grupo(g, "Tema")
-        for k, (nome, valor, *_) in TEMAS.items():
+        for k, (nome, *_) in TEMAS.items():
             if k in aq.temas:
                 escolha(c, nome, cfg["tema"] == k, lambda k=k: self.por_tema(k))
-            else:
-                preco(c, nome, valor, lambda k=k: self.por_tema(k))
-        c = grupo(g, "Enfeites")
-        for k, (nome, valor, *_) in ENFEITES.items():
-            if k in aq.enfeites:
-                caixa(c, nome, aq.enfeites[k]["visivel"], lambda k=k: self.mostrar_enfeite(k))
-            else:
-                preco(c, nome, valor, lambda k=k: self.por_enfeite(k))
+        if len(aq.temas) < len(TEMAS):
+            item(c, "Mais temas na Loja", None, "disabled")
+        c = grupo(g, "Enfeites e brinquedos")
+        for k, v in aq.enfeites.items():
+            caixa(c, ENFEITES[k][0], v["visivel"], lambda k=k: self.mostrar_enfeite(k))
+        for k, v in aq.brinquedos.items():
+            caixa(c, BRINQUEDOS[k][0], v["visivel"], lambda k=k: self.mostrar_brinquedo(k))
         visiveis = [k for k, v in aq.enfeites.items() if v["visivel"]]
         if visiveis:
             c.add_separator()
             for k in visiveis:
-                item(c, "Mover " + ENFEITES[k][0] + " com o mouse", lambda k=k: setattr(self, "movendo", k))
+                item(c, "Mover " + ENFEITES[k][0].lower() + " com o mouse", lambda k=k: setattr(self, "movendo", k))
+        if not aq.enfeites and not aq.brinquedos:
+            item(c, "Compre na Loja", None, "disabled")
         g.add_separator()
-        caixa(g, "Fundo transparente", cfg["fundo"] == "transparente",
-              liga("fundo", "transparente", "agua"))
-        g.add_separator()
-        for nome, v in (("pequeno", .8), ("médio", 1.0), ("grande", 1.4), ("enorme", 1.9)):
-            escolha(g, "Zoom " + nome, cfg["escala"] == v, lambda v=v: self.mudar("escala", v))
-
-        g = grupo(m, "Ambiente")
         for k, nome in AGUAS.items():
             escolha(g, nome, cfg["agua"] == k, lambda k=k: self.mudar("agua", k))
         c = grupo(g, "Chão")
@@ -2554,69 +2550,86 @@ class Janela:
         c.add_separator()
         for k, nome in TIPOS_ALGA.items():
             caixa(c, nome, k in cfg["tipos_alga"], lambda k=k: self.alternar_tipo_alga(k))
-        g.add_separator()
+        c = grupo(g, "Efeitos")
+        caixa(c, "Fundo transparente", cfg["fundo"] == "transparente", liga("fundo", "transparente", "agua"))
+        c.add_separator()
         for k, nome in EFEITOS.items():
-            caixa(g, nome, cfg["efeitos"][k], lambda k=k: self.mudar(
+            caixa(c, nome, cfg["efeitos"][k], lambda k=k: self.mudar(
                 "efeitos", dict(cfg["efeitos"], **{k: not cfg["efeitos"][k]})))
         g.add_separator()
-        for v, nome in ((60, "Movimento suave (60 fps)"), (30, "Econômico (30 fps)")):
-            reduzido = " - PC ocupado, usando 30" if v == 60 and cfg["fps"] == 60 and self.fps == 30 else ""
-            escolha(g, nome + reduzido, cfg["fps"] == v, lambda v=v: self.mudar("fps", v))
-
-        g = grupo(m, "Relógio e clima")
-        caixa(g, "Mostrar relógio", cfg["relogio"], liga("relogio"))
-        item(g, "Mover com o mouse (clique para soltar)", self.mover_relogio)
-        c = grupo(g, "Posições prontas")
+        c = grupo(g, "Relógio e clima")
+        caixa(c, "Mostrar relógio", cfg["relogio"], liga("relogio"))
+        item(c, "Mover com o mouse (clique para soltar)", self.mover_relogio)
+        d = grupo(c, "Posições prontas")
         for ny, fy in (("Em cima", 0.0), ("No meio", .5), ("Embaixo", 1.0)):
             if fy:
-                c.add_separator()
+                d.add_separator()
             for nx, fx in (("à esquerda", 0.0), ("no centro", .5), ("à direita", 1.0)):
-                escolha(c, ny + ", " + nx, cfg["pos_relogio"] == [fx, fy],
+                escolha(d, ny + ", " + nx, cfg["pos_relogio"] == [fx, fy],
                         lambda v=(fx, fy): self.mudar("pos_relogio", list(v)))
-        g.add_separator()
+        c.add_separator()
         cidade = cfg["cidade"]
-        item(g, "Cidade do clima: %s..." % (cidade["nome"] if cidade else "escolher"), self.escolher_cidade)
+        item(c, "Cidade do clima: %s..." % (cidade["nome"] if cidade else "escolher"), self.escolher_cidade)
         if cidade:
-            item(g, "Desligar o clima", lambda: self.mudar("cidade", None))
+            item(c, "Desligar o clima", lambda: self.mudar("cidade", None))
 
-        g = grupo(m, "Comida automática")
-        for h in sorted({"08:00", "12:00", "18:00", "22:00"} | set(cfg["comida_auto"])):
-            caixa(g, h, h in cfg["comida_auto"], lambda h=h: self.alternar_refeicao(h))
-        g.add_separator()
-        item(g, "Outro horário...", self.outro_horario)
+        # -- foco e conquistas
+        g = grupo(m, "Foco" + ("   " + aq.linhas_relogio()[0] if aq.sessao else ""))
+        if aq.sessao:
+            item(g, "Cancelar " + aq.sessao["tipo"], lambda: setattr(aq, "sessao", None))
+            g.add_separator()
+        for minutos in (15, 25, 50):
+            item(g, "Focar %d min (ganha $%d)" % (minutos, minutos), lambda n=minutos: aq.iniciar_foco(n))
+        g = grupo(m, "Conquistas   %d de %d" % (len(aq.conquistas), len(CONQUISTAS)))
+        for k, (nome, desc, secreta, _) in CONQUISTAS.items():
+            tem = k in aq.conquistas
+            caixa(g, "???: conquista secreta" if secreta and not tem else nome + ": " + desc, tem, None)
+        m.add_separator()
 
-        if self.maquina:
-            g = grupo(m, "Reações ao PC")
-            for k, (nome, _) in REACOES.items():
-                caixa(g, nome, cfg["reacoes"][k], lambda k=k: self.mudar(
-                    "reacoes", dict(cfg["reacoes"], **{k: not cfg["reacoes"][k]})))
-
-        g = grupo(m, "Janela")
+        # -- ajustes: o que se configura uma vez
+        g = grupo(m, "Ajustes")
+        c = grupo(g, "Janela")
         for nome, v in (("Sempre por cima das janelas", True), ("Só na área de trabalho", False)):
-            escolha(g, nome, bool(cfg["topo"]) == v, lambda v=v: self.mudar("topo", v))
-        g.add_separator()
-        caixa(g, "Travar posição e tamanho", cfg["travado"], liga("travado"))
-        c = grupo(g, "Canto da tela", solto)
+            escolha(c, nome, bool(cfg["topo"]) == v, lambda v=v: self.mudar("topo", v))
+        c.add_separator()
+        caixa(c, "Travar posição e tamanho", cfg["travado"], liga("travado"))
+        d = grupo(c, "Canto da tela", solto)
         for nome, l, a in (("Superior esquerdo", "esquerda", "cima"), ("Superior direito", "direita", "cima"),
                            ("Inferior esquerdo", "esquerda", "baixo"), ("Inferior direito", "direita", "baixo")):
-            item(c, nome, lambda l=l, a=a: self.ir_para(l, a))
-        item(g, "Voltar ao tamanho padrão", self.tamanho_padrao, solto)
+            item(d, nome, lambda l=l, a=a: self.ir_para(l, a))
+        item(c, "Voltar ao tamanho padrão", self.tamanho_padrao, solto)
         if WINDOWS:
-            g.add_separator()
-            caixa(g, "Iniciar com o Windows", self.autostart(), self.alternar_autostart)
-
-        g = grupo(m, "Atualização")
-        g.add_command(label="    Aquário ASCII %s" % VERSAO, state="disabled")
-        nova = self.atualizador.disponivel
+            c.add_separator()
+            caixa(c, "Iniciar com o Windows", self.autostart(), self.alternar_autostart)
+        c = grupo(g, "Zoom do desenho")
+        for nome, v in (("Pequeno", .8), ("Médio", 1.0), ("Grande", 1.4), ("Enorme", 1.9)):
+            escolha(c, nome, cfg["escala"] == v, lambda v=v: self.mudar("escala", v))
+        c = grupo(g, "Fluidez")
+        for v, nome in ((60, "Suave, 60 fps"), (30, "Econômica, 30 fps")):
+            reduzido = " (PC ocupado, usando 30)" if v == 60 and cfg["fps"] == 60 and self.fps == 30 else ""
+            escolha(c, nome + reduzido, cfg["fps"] == v, lambda v=v: self.mudar("fps", v))
+        c = grupo(g, "Comida automática")
+        for h in sorted({"08:00", "12:00", "18:00", "22:00"} | set(cfg["comida_auto"])):
+            caixa(c, h, h in cfg["comida_auto"], lambda h=h: self.alternar_refeicao(h))
+        c.add_separator()
+        item(c, "Outro horário...", self.outro_horario)
+        if self.maquina:
+            c = grupo(g, "Reações ao PC")
+            for k, (nome, _) in REACOES.items():
+                caixa(c, nome, cfg["reacoes"][k], lambda k=k: self.mudar(
+                    "reacoes", dict(cfg["reacoes"], **{k: not cfg["reacoes"][k]})))
+        g.add_separator()
+        c = grupo(g, "Atualização")
+        c.add_command(label="    Aquário ASCII %s" % VERSAO, state="disabled")
         if nova:
-            item(g, "Instalar a versão %s" % nome_versao(nova[1]), self.instalar)
-        item(g, "Procurando..." if self.atualizador.ocupado else "Procurar agora",
+            item(c, "Instalar a versão %s" % nome_versao(nova[1]), self.instalar)
+        item(c, "Procurando..." if self.atualizador.ocupado else "Procurar agora",
              lambda: self.atualizador.procurar(True), "disabled" if self.atualizador.ocupado else "normal")
-        caixa(g, "Procurar sozinho uma vez por dia", cfg["atualizar_auto"], liga("atualizar_auto"))
+        caixa(c, "Procurar sozinho uma vez por dia", cfg["atualizar_auto"], liga("atualizar_auto"))
         anterior = Path(__file__).resolve().with_name(Path(__file__).name + ".anterior")
         if anterior.exists() and not getattr(sys, "frozen", False):
-            g.add_separator()
-            item(g, "Voltar para a versão anterior...", lambda: self.voltar_versao(anterior))
+            c.add_separator()
+            item(c, "Voltar para a versão anterior...", lambda: self.voltar_versao(anterior))
 
         m.add_separator()
         item(m, "Salvar e sair", self.sair)

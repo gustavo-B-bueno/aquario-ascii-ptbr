@@ -20,6 +20,17 @@ Precisa do Python 3.8 ou mais novo, com a opção **tcl/tk and IDLE** marcada na
 
 Passe o mouse no aquário para ver o painel e os botões. Arraste pela areia para mover e pelas bordas para esticar.
 
+## Menu
+
+Clique com o botão direito no aquário, ou em `[menu]`:
+
+- **No topo:** alimentar, carinho e camarão. Limpar, podar e abrir a garrafa só aparecem quando há o que fazer.
+- **Peixes:** escolher, renomear, mudar o tamanho, soltar e o cardume.
+- **Loja:** tudo o que custa moedas, com o saldo no título.
+- **Aquário:** tema, enfeites e brinquedos, água, chão, algas, efeitos, relógio e clima.
+- **Foco** e **Conquistas**.
+- **Ajustes:** janela, zoom, fluidez, comida automática, reações ao PC e atualização.
+
 ## O que ele faz
 
 **Vida no aquário**
@@ -77,7 +88,7 @@ Passe o mouse no aquário para ver o painel e os botões. Arraste pela areia par
 
 ## Atualização
 
-Em `[menu]` > **Atualização** > **Procurar agora**, o programa confere se há uma versão mais nova aqui no GitHub. Se houver, ele mostra a novidade, troca o próprio arquivo e abre de novo, com os peixes intactos.
+Em `[menu]` > **Ajustes** > **Atualização** > **Procurar agora**, o programa confere se há uma versão mais nova aqui no GitHub. Se houver, ele mostra a novidade, troca o próprio arquivo e abre de novo, com os peixes intactos.
 
 - Por padrão, ele também procura sozinho uma vez por dia e avisa no aquário. Dá para desligar no mesmo menu.
 - Antes de trocar, ele confere se o arquivo baixado é mesmo o do aquário e se não tem erros.
