@@ -24,6 +24,8 @@ Passe o mouse no aquário para ver o painel e os botões. Arraste pela areia par
 **Vida no aquário**
 
 - Até 8 peixes, que comem, crescem em 6 fases, dormem à noite e seguem o mouse
+- O corpo acompanha a curva da cabeça, e a boca mastiga ao comer
+- Cada peixe tem um jeito: curioso, tímido, guloso, brincalhão ou preguiçoso
 - Nadam em cardume de tempos em tempos
 - 7 espécies com jeito próprio: peixinho, palhaço, cascudo, baiacu, cavalo-marinho, água-viva e peixe-espada
 - 18 visitantes. Alguns são raros, outros só aparecem à noite, em outubro ou em dezembro. O tubarão só assusta
@@ -34,7 +36,15 @@ Passe o mouse no aquário para ver o painel e os botões. Arraste pela areia par
 - A fome, a sujeira e as algas avançam mesmo com o programa fechado, mas os peixes nunca morrem
 - Comida automática nos horários que você escolher
 - Sessões de foco de 15, 25 ou 50 minutos, que rendem moedas
-- 20 conquistas, 4 delas secretas
+- Camarão como petisco, que faz crescer mais rápido
+- 23 conquistas, 4 delas secretas
+
+**Interações**
+
+- Arraste um peixe com o mouse; clique nele para fazer carinho
+- Ao ouvir um clique por perto, todos se viram para olhar. O curioso chega perto, o tímido foge
+- De vez em quando, dois peixes brincam de pega-pega
+- Brinquedos: uma bolinha que eles empurram na superfície e um anel que eles atravessam
 
 **Aparência**
 
@@ -42,6 +52,13 @@ Passe o mouse no aquário para ver o painel e os botões. Arraste pela areia par
 - Coral, âncora, baú e castelo, posicionados com o mouse
 - Relógio em qualquer ponto do aquário, com o clima da sua cidade
 - Tamanho livre, zoom do desenho e trava de posição
+
+**Ambiente**
+
+- Água salgada ou doce, chão de areia, cascalho ou pedras
+- Algas em fitas, arbustos e folhas, com quatro densidades. No mar, os arbustos viram corais
+- Superfície em duas camadas com reflexos, raios de luz, partículas, bolhas e brilho nos peixes, cada um com liga e desliga
+- Movimento suave a 60 fps, ou econômico a 30. Se o PC estiver ocupado, ele passa para 30 sozinho
 
 **Reações ao PC** (só no Windows, cada uma com liga e desliga)
 
@@ -61,12 +78,13 @@ Passe o mouse no aquário para ver o painel e os botões. Arraste pela areia par
 
 | Ganha | | Gasta | |
 | --- | --- | --- | --- |
-| Para começar | 50 | Isca para visitantes | 10 |
+| Para começar | 50 | Camarão | 5 |
+| | | Isca para visitantes | 10 |
 | Cada minuto de foco | 1 | Formar casal | 20 |
 | Limpar ou podar, a partir de 40% | 3 | Novo peixe | 30 a 70 |
 | Conquista comum | 10 | Enfeites | 20 a 50 |
 | Conquista secreta | 25 | Temas | 40 |
-| Garrafa com mensagem | 15 | | |
+| Garrafa com mensagem | 15 | Brinquedos | 15 e 25 |
 
 ## Internet e privacidade
 

@@ -265,6 +265,108 @@ class ReacoesTeste(Base):
         self.assertTrue(self.a.peixes[0].dormindo)
 
 
+class Novidades(Base):
+    def test_corpo_segue_a_cabeca(self):
+        p = aq.Peixe({"xp": 300})
+        self.a.peixes = [p]
+        for k in range(30):                   # sobe rapido: a cabeca vai na frente
+            self.a.t += 1 / 30
+            p.y = 10 - k * .2
+            self.a._rastrear(p)
+        self.assertGreater(self.a.altura_passada(p, .3), p.y + 1)
+        self.assertEqual(self.a.altura_passada(p, 0), p.y)
+
+    def test_camarao_rende_mais(self):
+        p = aq.Peixe({"xp": 0, "saciedade": 10})
+        self.a.peixes, p.x, p.y = [p], 20, 8
+        self.assertTrue(self.a.dar_camarao())
+        self.a.comida[-1].update(x=21, y=8)
+        self.a._comer(p, p.meio())
+        self.assertEqual(p.xp, aq.XP_POR_FLOCO * 6)
+        self.assertTrue(any(e[2] == "yum!" for e in self.a.efeitos))
+        self.a.moedas = 0
+        self.assertFalse(self.a.dar_camarao())
+
+    def test_jeito_salvo_e_herdado(self):
+        self.adultos()
+        self.a.peixes[0].jeito = self.a.peixes[1].jeito = "timido"
+        self.a.formar_casal()
+        self.a.ovo["nasce"] = 0
+        self.a._a_cada_segundo()
+        self.assertEqual(self.a.peixes[-1].jeito, "timido")
+        self.a.salvar()
+        self.assertEqual({p.jeito for p in aq.Aquario().peixes}, {"timido"})
+
+    def test_pega_pega_troca_quem_pega(self):
+        self.adultos(3)
+        self.a.prox_brinca = 0
+        with mock.patch.object(time, "localtime", return_value=time.struct_time((2026, 1, 1, 12, 0, 0, 0, 1, 0))):
+            self.a.passo(1 / 30)
+            b = self.a.brincadeira
+            self.assertIsNotNone(b)
+            primeiro = b["pega"]
+            for _ in range(30 * 8):
+                self.a.passo(1 / 30)
+                if self.a.brincadeira and self.a.brincadeira["pega"] is not primeiro:
+                    break
+        self.assertIsNot(self.a.brincadeira["pega"], primeiro)
+        self.assertEqual(self.a.contas["pegas"], 1)
+
+    def test_brinquedos(self):
+        self.adultos(4)
+        for p in self.a.peixes:
+            p.jeito = "brincalhao"
+        self.a.moedas = 100
+        self.assertTrue(self.a.comprar_brinquedo("anel"))
+        self.assertTrue(self.a.comprar_brinquedo("bola"))
+        self.assertEqual(self.a.moedas, 60)
+        x0 = self.a.bola["x"]
+        with mock.patch.object(time, "localtime", return_value=time.struct_time((2026, 1, 1, 12, 0, 0, 0, 1, 0))):
+            self.rodar(120)
+        self.assertGreater(self.a.contas["aneis"], 0)
+        self.assertNotAlmostEqual(self.a.bola["x"], x0, places=1)
+        self.a.salvar()
+        self.assertEqual(set(aq.Aquario().brinquedos), {"anel", "bola"})
+
+    def test_curioso_olha_e_timido_foge(self):
+        c, t = aq.Peixe({"jeito": "curioso"}), aq.Peixe({"jeito": "timido"})
+        self.a.peixes = [c, t]
+        for p in (c, t):
+            p.x, p.y, p.vx, p.vy = 20, 8, 0, 0
+        self.a.susto(26, 8)
+        self.assertEqual(c.vx, 0)
+        self.assertLess(t.vx, -5)
+        with mock.patch.object(time, "localtime", return_value=time.struct_time((2026, 1, 1, 12, 0, 0, 0, 1, 0))):
+            self.rodar(2)
+        self.assertGreater(c.x, 21)
+        self.assertEqual(c.lado, 1)
+
+    def test_ambiente_e_opcoes(self):
+        class Tela:
+            n = 0
+            def car(s, *a, **k): s.n += 1
+            def txt(s, *a): s.n += 1
+            def relogio(s, *a): pass
+        quantos = {}
+        for d in aq.DENSIDADES:
+            self.a.config["algas"] = d
+            quantos[d] = len(self.a.alguns_algas())
+        self.assertEqual(quantos["nenhuma"], 0)
+        self.assertLess(quantos["poucas"], quantos["medias"])
+        self.assertLess(quantos["medias"], quantos["muitas"])
+        for agua in aq.AGUAS:
+            for chao in aq.CHAOS:
+                for tipos in (["fita"], ["arbusto"], ["folha"], list(aq.TIPOS_ALGA)):
+                    self.a.config.update(agua=agua, chao=chao, tipos_alga=tipos)
+                    t = Tela()
+                    self.a.desenhar(t)
+                    self.assertGreater(t.n, 100)
+        aq.gravar({"peixes": [{}], "config": {"fps": 45, "agua": "lava", "tipos_alga": ["x"], "efeitos": {"raios": 1}}})
+        c = aq.Aquario().config
+        self.assertEqual((c["fps"], c["agua"], c["tipos_alga"], c["efeitos"]["raios"]),
+                         (60, "salgada", list(aq.TIPOS_ALGA), True))
+
+
 class ClimaTeste(Base):
     def responder(self, *respostas):
         return mock.patch.object(aq.Clima, "_json", staticmethod(mock.Mock(side_effect=respostas)))
