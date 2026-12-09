@@ -23,6 +23,9 @@ def tearDownModule():
 
 class Base(unittest.TestCase):
     def setUp(self):
+        sem_rede = mock.patch.object(aq.Clima, "manter", lambda *a: None)   # testes nunca usam a internet
+        sem_rede.start()
+        self.addCleanup(sem_rede.stop)
         random.seed(1)
         shutil.rmtree(aq.PASTA, ignore_errors=True)
         self.a = aq.Aquario()
@@ -413,6 +416,116 @@ class Atualizacao(Base):
                 aq.instalar_codigo(ruim, self.prog)
         self.assertEqual(self.prog.read_text("utf-8"), antigo)
         self.assertEqual([x.name for x in self.pasta.iterdir()], ["aquario.pyw"])
+
+
+class Colecao(Base):
+    def test_codigo_de_peixe(self):
+        p = aq.Peixe({"nome": "Marola", "especie": "baiacu", "jeito": "guloso"})
+        c = aq.codigo_peixe(p)
+        self.assertTrue(c.startswith("AQ1."))
+        self.assertEqual(aq.ler_codigo_peixe(" %s\n" % c)["especie"], "baiacu")
+        self.assertIsNone(aq.ler_codigo_peixe(c[:-2] + "zz"))
+        self.assertIsNone(aq.ler_codigo_peixe("oi"))
+        novo = self.a.receber_peixe(c)
+        self.assertEqual((novo.nome, novo.especie, novo.fase), ("Marola", "baiacu", 0))
+        self.assertEqual(self.a.historico[novo.id]["origem"], "amigo")
+        self.assertEqual(self.a.contas["presentes"], 1)
+        self.assertIsInstance(self.a.receber_peixe("errado"), str)
+        self.adultos(aq.MAX_PEIXES)
+        self.assertIsInstance(self.a.receber_peixe(c), str)
+
+    def test_geracoes(self):
+        self.adultos()
+        for p in self.a.peixes:
+            self.a.registrar(p, "inicio")
+        for _ in range(2):
+            self.a.formar_casal()
+            self.a.ovo["nasce"] = 0
+            self.a._a_cada_segundo()
+            filho = self.a.peixes[-1]
+            filho.xp, filho.saciedade, filho.humor = 300, 90, 90
+            self.a.peixes = [self.a.peixes[0], filho]
+        self.assertEqual(self.a.historico[filho.id]["geracao"], 3)
+        self.a._a_cada_segundo()
+        self.assertIn("geracao", self.a.conquistas)
+        self.a.salvar()
+        self.assertEqual(aq.Aquario().historico[filho.id]["geracao"], 3)
+
+    def test_soltar_fica_no_historico(self):
+        self.adultos()
+        p = self.a.peixes[1]
+        self.a.registrar(p, "loja")
+        self.a.soltar(p)
+        self.assertTrue(self.a.historico[p.id]["saiu"])
+
+
+class Mundo(Base):
+    def hora(self, h, m=0):
+        return time.mktime((2026, 12, 9, h, m, 0, 0, 0, -1))
+
+    def test_luz_do_dia(self):
+        self.assertEqual(self.a.luz(self.hora(12)), 1.0)
+        self.assertAlmostEqual(self.a.luz(self.hora(2)), .62)
+        self.assertTrue(.62 < self.a.luz(self.hora(6)) < 1)
+        self.a.config["cidade"] = {"nome": "X", "lat": -23, "lon": -52}
+        self.a.clima.sol = (self.hora(5, 30), self.hora(19, 10))
+        self.assertEqual(self.a.luz(self.hora(18, 40)), 1.0)
+        self.assertAlmostEqual(self.a.luz(self.hora(21)), .62)
+
+    def test_lembretes(self):
+        self.a.config["lembretes"] = [["Beber água", 60, True], ["Reunião", "14:30", True], ["Nada", 30, False]]
+        t0 = self.hora(14)
+        self.a._lembrar(t0)
+        self.assertIsNone(self.a.placa)
+        self.a._lembrar(t0 + 29 * 60)
+        self.assertIsNone(self.a.placa)
+        self.a._lembrar(t0 + 31 * 60)
+        self.assertEqual(self.a.placa["texto"], "Reunião")
+        self.a.placa = None
+        self.a._lembrar(t0 + 61 * 60)
+        self.assertEqual(self.a.placa["texto"], "Beber água")
+        self.assertTrue(self.a.sino)
+
+    def test_lembretes_invalidos_saem(self):
+        aq.gravar({"peixes": [{}], "config": {"lembretes": [["a", 3, True], ["b", "25:00", True], ["c", 90, 1], 5]}})
+        self.assertEqual(aq.Aquario().config["lembretes"], [["c", 90, True]])
+
+    def test_chuva(self):
+        self.assertFalse(self.a.chovendo())
+        self.a.config["cidade"] = {"nome": "X", "lat": -23, "lon": -52}
+        self.a.clima.chuva, self.a.clima.dados, self.a.clima.em = True, (20, 90, 5), time.time()
+        self.assertTrue(self.a.chovendo())
+        self.rodar(2)
+        self.assertGreater(len(self.a.gotas), 5)
+        self.a.config["efeitos"]["chuva"] = False
+        self.assertFalse(self.a.chovendo())
+
+    def test_epocas(self):
+        def dia(m, d):
+            return time.mktime((2026, m, d, 12, 0, 0, 0, 0, -1))
+        self.assertEqual(aq.pascoa(2026), (2026, 4, 5))
+        self.assertEqual(aq.epoca(dia(2, 17)), "carnaval")
+        self.assertEqual(aq.epoca(dia(4, 20)), "outono")
+        self.assertIsNone(aq.epoca(dia(4, 20), sul=False))
+        self.assertEqual(aq.epoca(dia(6, 24)), "junina")
+        self.assertEqual(aq.epoca(dia(12, 24)), "natal")
+        self.assertIsNone(aq.epoca(dia(8, 10)))
+
+
+class Imagens(unittest.TestCase):
+    def test_png(self):
+        png = aq.fazer_png(3, 2, bytes(range(24)))
+        self.assertTrue(png.startswith(b"\x89PNG"))
+        self.assertIn(b"IEND", png)
+
+    def test_gif(self):
+        g = aq.fazer_gif(5, 4, [bytes(80), bytes([255]) * 80], 8)
+        self.assertTrue(g.startswith(b"GIF89a") and g.endswith(b"\x3B"))
+        self.assertEqual(g.count(b"\x21\xF9"), 2)
+
+    def test_icone(self):
+        ico = aq.icone_ico()
+        self.assertEqual(ico[:6], b"\0\0\1\0\3\0")
 
 
 class ClimaTeste(Base):
