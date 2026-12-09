@@ -3448,8 +3448,11 @@ class Janela:
         """Marca o proximo quadro num horario fixo, para o ritmo nao oscilar."""
         agora = time.perf_counter()
         self.custo += ((agora - ini) - self.custo) * .05
-        if self.fps == 60 and self.custo > .013:      # PC ocupado: cai para 30 sozinho
-            self.fps = 30
+        if self.aq.t > 5 and self.aq.config["fps"] == 60:   # a abertura e sempre mais pesada
+            if self.fps == 60 and self.custo > .013:  # PC ocupado: cai para 30 sozinho...
+                self.fps = 30
+            elif self.fps == 30 and self.custo < .006:   # ...e volta quando alivia
+                self.fps = 60
         self.prox_quadro += 1 / self.fps
         if self.prox_quadro < agora - .1:             # atrasou muito: recomeca a contagem
             self.prox_quadro = agora
