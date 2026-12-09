@@ -173,6 +173,45 @@ class Vida(Base):
             self.assertIn(tipo, self.a.vistos)
         self.assertEqual(len(self.a.peixes), 4)
 
+    def test_sorteio_respeita_hora_e_epoca(self):
+        def sorteados(mes, noite):
+            self.a.noite = noite
+            with mock.patch.object(time, "localtime", return_value=time.struct_time((2026, mes, 1, 12, 0, 0, 0, 1, 0))):
+                return {self.a.sortear_visita() for _ in range(3000)}
+        especiais = {"lanterna", "treno", "fantasma"}
+        self.assertEqual(sorteados(5, False), set(aq.VISITANTES) - especiais)
+        self.assertEqual(sorteados(12, True), set(aq.VISITANTES) - {"fantasma"})
+        self.assertIn("fantasma", sorteados(10, False))
+
+    def test_garrafa_paga_uma_vez(self):
+        self.a.chamar("garrafa")
+        antes = self.a.moedas
+        self.a.abrir_garrafa()
+        self.a.abrir_garrafa()
+        self.assertEqual(self.a.moedas, antes + 15)
+
+    def test_todas_as_especies(self):
+        for k in aq.ESPECIES:
+            for n in range(9):
+                for inflado in (False, True):
+                    for q in (0, 1):
+                        larguras = set(map(len, aq.arte_peixe(k, "(", n, inflado, q)))
+                        self.assertEqual(len(larguras), 1, (k, n, inflado))
+        self.a.peixes = [aq.Peixe({"especie": k, "xp": 300, "saciedade": 50}) for k in aq.ESPECIES]
+        self.a.alimentar(n=40)
+        self.rodar(40)
+        self.assertTrue(all(p.saciedade > 50 for p in self.a.peixes), [(p.especie, p.saciedade) for p in self.a.peixes])
+        self.a.salvar()
+        self.assertEqual([p.especie for p in aq.Aquario().peixes], list(aq.ESPECIES))
+
+    def test_baiacu_infla_e_cascudo_fica_no_fundo(self):
+        self.a.peixes = [aq.Peixe({"especie": "baiacu"}), aq.Peixe({"especie": "cascudo"})]
+        self.a.carinho(self.a.peixes[0])
+        self.assertEqual(len(self.a.peixes[0].linhas()), 3)
+        self.rodar(15)
+        self.assertEqual(len(self.a.peixes[0].linhas()), 1)
+        self.assertGreater(self.a.peixes[1].y, aq.CHAO - 2)
+
     def test_cardume_aproxima(self):
         self.adultos(6)
         self.a.juntos, self.a.prox_cardume = True, 99
@@ -181,6 +220,30 @@ class Vida(Base):
             self.rodar(12)
         ys = [p.y for p in self.a.peixes]
         self.assertLess(max(ys) - min(ys), 9)
+
+
+class ReacoesTeste(Base):
+    def test_susto_afasta_e_infla(self):
+        p = aq.Peixe({"especie": "baiacu"})
+        self.a.peixes, p.x, p.y, p.vx = [p], 20, 8, 0
+        self.a.susto(17, 8)
+        self.assertGreater(p.vx, 5)
+        self.assertGreater(p.inflado, 0)
+        self.rodar(2)
+        self.assertEqual(self.a.ondas, [])
+
+    def test_queda_de_internet_avisa_uma_vez(self):
+        for estado in (False, False, True, True):
+            self.a.sentir(online=estado)
+        self.assertEqual([x[0] for x in self.a.avisos], ["A internet caiu", "A internet voltou!"])
+
+    def test_cpu_aquece_e_ocioso_cochila(self):
+        self.a.sentir(cpu=1.0, mem=.5, ocioso=600)
+        with mock.patch.object(time, "localtime", return_value=time.struct_time((2026, 1, 1, 12, 0, 0, 0, 1, 0))):
+            self.rodar(15)
+        self.assertGreater(self.a.calor, .9)
+        self.assertLess(self.a.ritmo, .1)
+        self.assertTrue(self.a.peixes[0].dormindo)
 
 
 class ClimaTeste(Base):
