@@ -1,135 +1,130 @@
 # Aquário ASCII
 
-Um aquário animado, feito só de caracteres, que fica no canto da área de trabalho do Windows. Sem janela, sem ícone na barra e sem nada para instalar além do Python.
+**Português** · [English](README.en.md)
+
+Um aquário animado, feito só de caracteres, que mora no canto da área de trabalho do Windows. Os peixes comem, crescem, brincam, botam ovos e reagem a você e ao seu PC.
 
 ![Prévia do aquário](previa.gif)
 
 *Prévia gerada por simulação. No Windows, o fundo escuro fica transparente.*
 
+## Baixar
+
+- **Mais fácil:** baixe o `AquarioASCII.exe` na página de [versões publicadas](../../releases/latest) e dê dois cliques. Não precisa instalar nada.
+- **Com Python:** baixe o `aquario.pyw` e dê dois cliques. Precisa do Python 3.8 ou mais novo, com a opção **tcl/tk and IDLE** marcada na instalação.
+
+O Windows pode avisar que o `.exe` é de um editor desconhecido. Isso acontece porque ele não tem assinatura digital paga. O código é todo aberto aqui no repositório.
+
 ## Como usar
 
-Precisa do Python 3.8 ou mais novo, com a opção **tcl/tk and IDLE** marcada na instalação.
+- Passe o mouse no aquário para ver o painel e os botões.
+- Clique na água para jogar comida e num peixe para fazer carinho. Segure um peixe para levá-lo.
+- Arraste pela areia para mover o aquário e pelas bordas para esticar.
+- Clique com o botão direito, ou em `[menu]`, para ver todas as opções.
+- O ícone perto do relógio do Windows mostra e esconde o aquário.
 
-| Para | Faça |
+| Atalho | Faz |
 | --- | --- |
-| Abrir na área de trabalho | Dois cliques em `aquario.pyw` |
-| Abrir no terminal | `py aquario.pyw --terminal` |
-| Jogar comida no aquário aberto | `py aquario.pyw alimentar` |
-| Ver como os peixes estão | `py aquario.pyw status` |
-| Atualizar pelo terminal | `py aquario.pyw atualizar` |
+| Ctrl+Alt+A | Alimentar |
+| Ctrl+Alt+H | Esconder e mostrar |
+| Ctrl+Alt+M | Abrir o menu |
 
-Passe o mouse no aquário para ver o painel e os botões. Arraste pela areia para mover e pelas bordas para esticar.
-
-## Menu
-
-Clique com o botão direito no aquário, ou em `[menu]`:
+## O menu
 
 - **No topo:** alimentar, carinho e camarão. Limpar, podar e abrir a garrafa só aparecem quando há o que fazer.
-- **Peixes:** escolher, renomear, mudar o tamanho, soltar e o cardume.
-- **Loja:** tudo o que custa moedas, com o saldo no título.
-- **Aquário:** tema, enfeites e brinquedos, água, chão, algas, efeitos, relógio e clima.
-- **Foco** e **Conquistas**.
-- **Ajustes:** janela, zoom, fluidez, comida automática, reações ao PC e atualização.
+- **Peixes:** escolher, renomear, mudar o tamanho, soltar, enviar a um amigo e receber de um amigo.
+- **Loja:** peixes, casal, isca, brinquedos, enfeites e temas, com o saldo de moedas no título.
+- **Aquário:** tema, enfeites, água, chão, algas, efeitos, relógio e clima.
+- **Foco:** sessões de 15, 25 ou 50 minutos, que rendem moedas.
+- **Coleção:** espécies, visitantes, conquistas, árvore da família, foto e GIF.
+- **Ajustes:** janela, zoom, fluidez, lembretes, comida automática, reações ao PC, atalhos, idioma e atualização.
 
 ## O que ele faz
 
-**Vida no aquário**
+**Peixes**
 
-- Até 8 peixes, que comem, crescem em 6 fases, dormem à noite e seguem o mouse
-- O corpo acompanha a curva da cabeça, e a boca mastiga ao comer
-- Cada peixe tem um jeito: curioso, tímido, guloso, brincalhão ou preguiçoso
-- Nadam em cardume de tempos em tempos
-- 7 espécies com jeito próprio: peixinho, palhaço, cascudo, baiacu, cavalo-marinho, água-viva e peixe-espada
-- 18 visitantes. Alguns são raros, outros só aparecem à noite, em outubro ou em dezembro. O tubarão só assusta
-- Dois adultos felizes podem botar um ovo. O filhote mistura as cores dos pais, puxa a espécie de um deles e, com sorte, nasce lendário
+- Até 8 peixes de 7 espécies: peixinho, palhaço, cascudo, baiacu, cavalo-marinho, água-viva e peixe-espada
+- Crescem em 6 fases, dormem à noite, seguem o mouse e mastigam ao comer
+- Cada um tem um jeito: curioso, tímido, guloso, brincalhão ou preguiçoso
+- Dois adultos felizes botam um ovo. O filhote mistura as cores dos pais e herda a espécie e o jeito de um deles. Às vezes nasce um lendário
+- Brincam de pega-pega, empurram a bolinha e atravessam o anel
+
+**Visitantes**
+
+- 18 visitantes, como tubarão, baleia, tartaruga, mergulhador e garrafa com mensagem
+- Alguns são raros, e outros só aparecem à noite, em outubro ou em dezembro
 
 **Cuidados e progresso**
 
 - A fome, a sujeira e as algas avançam mesmo com o programa fechado, mas os peixes nunca morrem
+- Lembretes: um peixe aparece com uma plaquinha, como "beber água"
 - Comida automática nos horários que você escolher
-- Sessões de foco de 15, 25 ou 50 minutos, que rendem moedas
-- Camarão como petisco, que faz crescer mais rápido
-- 23 conquistas, 4 delas secretas
-
-**Interações**
-
-- Arraste um peixe com o mouse; clique nele para fazer carinho
-- Ao ouvir um clique por perto, todos se viram para olhar. O curioso chega perto, o tímido foge
-- De vez em quando, dois peixes brincam de pega-pega
-- Brinquedos: uma bolinha que eles empurram na superfície e um anel que eles atravessam
-
-**Aparência**
-
-- Temas Recife, Abismo, Fósforo verde e Natal
-- Coral, âncora, baú e castelo, posicionados com o mouse
-- Relógio em qualquer ponto do aquário, com o clima da sua cidade
-- Tamanho livre, zoom do desenho e trava de posição
+- 26 conquistas, 4 delas secretas
 
 **Ambiente**
 
-- Água salgada ou doce, chão de areia, cascalho ou pedras
-- Algas em fitas, arbustos e folhas, com quatro densidades. No mar, os arbustos viram corais
-- Superfície em duas camadas com reflexos, raios de luz, partículas, bolhas e brilho nos peixes, cada um com liga e desliga
-- Movimento suave a 60 fps, ou econômico a 30. Se o PC estiver ocupado, ele passa para 30 sozinho
+- 4 temas, 4 enfeites, água salgada ou doce, chão de areia, cascalho ou pedras e 3 tipos de algas
+- Luz que muda com o nascer e o pôr do sol da sua cidade, e chuva quando chove lá
+- Decorações de carnaval, outono, festa junina, Halloween, Natal e ano-novo
+- Relógio e clima em qualquer ponto do aquário
 
-**Reações ao PC** (só no Windows, cada uma com liga e desliga)
+**No Windows**
 
-- Cliques perto do aquário fazem ondas e espantam os peixes
-- Eles ficam mais ativos enquanto você usa o PC e cochilam se você sair
-- CPU alta gera mais bolhas e deixa a superfície vermelha
-- Um peixe avisa quando a internet cai
-- Peixes e algas dançam com o som que está tocando (vem desligado)
+- Fica por cima das janelas ou só na área de trabalho, e some durante jogos em tela cheia
+- Reage a cliques por perto, ao seu ritmo de uso, à CPU, à queda da internet e ao som
+- Tira foto e grava GIF do aquário, salvos em Imagens
+- Inicia com o Windows, se você quiser
 
-**Janela**
+## Trocar peixes com amigos
 
-- Fica por cima das janelas ou só na área de trabalho
-- Esconde-se quando há um jogo ou vídeo em tela cheia
-- Pode iniciar junto com o Windows
-
-## Atualização
-
-Em `[menu]` > **Ajustes** > **Atualização** > **Procurar agora**, o programa confere se há uma versão mais nova aqui no GitHub. Se houver, ele mostra a novidade, troca o próprio arquivo e abre de novo, com os peixes intactos.
-
-- Por padrão, ele também procura sozinho uma vez por dia e avisa no aquário. Dá para desligar no mesmo menu.
-- Antes de trocar, ele confere se o arquivo baixado é mesmo o do aquário e se não tem erros.
-- A versão anterior fica guardada como `aquario.pyw.anterior`, e o menu oferece **Voltar para a versão anterior**.
+Em **Peixes > Enviar a um amigo**, o peixe vira um código de texto, copiado automaticamente. Seu amigo cola em **Peixes > Receber peixe de um amigo** e ganha uma cópia, como alevino, com a mesma cor, espécie e jeito. O seu peixe continua com você.
 
 ## Moedas
 
 | Ganha | | Gasta | |
 | --- | --- | --- | --- |
 | Para começar | 50 | Camarão | 5 |
-| | | Isca para visitantes | 10 |
-| Cada minuto de foco | 1 | Formar casal | 20 |
-| Limpar ou podar, a partir de 40% | 3 | Novo peixe | 30 a 70 |
-| Conquista comum | 10 | Enfeites | 20 a 50 |
-| Conquista secreta | 25 | Temas | 40 |
-| Garrafa com mensagem | 15 | Brinquedos | 15 e 25 |
+| Cada minuto de foco | 1 | Isca para visitantes | 10 |
+| Limpar ou podar, a partir de 40% | 3 | Formar casal | 20 |
+| Conquista comum | 10 | Peixe novo | 30 a 70 |
+| Conquista secreta | 25 | Enfeites e brinquedos | 15 a 50 |
+| Garrafa com mensagem | 15 | Temas | 40 |
+
+## Atualização
+
+Em **Ajustes > Atualização**, o programa confere se há uma versão mais nova aqui no GitHub. Se houver, ele mostra a novidade, se atualiza e abre de novo, com os peixes intactos. Por padrão, ele também confere sozinho uma vez por dia. A versão anterior fica guardada, e o menu oferece voltar para ela.
 
 ## Internet e privacidade
 
-O programa acessa a internet em dois casos:
+O programa só acessa a internet em dois casos:
 
-- **Clima:** só se você escolher uma cidade. Ele envia o nome e as coordenadas dela ao [Open-Meteo](https://open-meteo.com/).
-- **Atualização:** quando você pede, ou uma vez por dia se a opção estiver ligada. Ele só baixa o `aquario.pyw` deste repositório no GitHub e não envia nada seu.
+- **Clima:** se você escolher uma cidade, ele envia o nome e as coordenadas ao [Open-Meteo](https://open-meteo.com/).
+- **Atualização:** quando você pede, ou uma vez por dia se a opção estiver ligada. Ele só baixa o programa deste repositório.
 
-As reações ao PC usam apenas níveis: há quanto tempo houve atividade, se um botão do mouse foi apertado, o uso de CPU e memória, o estado da internet segundo o Windows e o volume de saída. O programa não lê teclas, não grava áudio e não guarda nenhuma dessas leituras.
+As reações ao PC usam apenas níveis: há quanto tempo houve atividade, se um botão do mouse foi apertado, o uso de CPU e memória, o estado da internet segundo o Windows e o volume de saída. O programa não lê teclas, não grava áudio e não guarda essas leituras.
+
+## Linha de comando
+
+| Para | Faça |
+| --- | --- |
+| Abrir no terminal | `py aquario.pyw --terminal` |
+| Jogar comida no aquário aberto | `py aquario.pyw alimentar` |
+| Ver como os peixes estão | `py aquario.pyw status` |
+| Atualizar pelo terminal | `py aquario.pyw atualizar` |
 
 ## Onde fica o save
 
 Em `.aquario-ascii`, dentro da sua pasta de usuário. O programa grava a cada 30 segundos e ao sair, e mantém uma cópia de segurança. Se algo falhar, o erro vai para `erro.log` na mesma pasta.
 
+## Para desenvolvedores
+
+- `py -m unittest` roda os testes da simulação, sem abrir janela.
+- `py janela_windows.py` abre o aquário de verdade no Windows por alguns segundos e testa bandeja, atalhos, captura de tela e GIF.
+- A cada envio, o GitHub roda os testes no Linux e no Windows. Ao publicar uma tag como `v1.6.0`, ele monta o `.exe` e cria a versão.
+
 ## Inspiração
 
 [ASCII Aquarium](https://github.com/POWER-PILL/ASCII-Aquarium), para telas ESP32, e o clássico [Asciiquarium](https://robobunny.com/projects/asciiquarium). O código daqui foi escrito do zero.
-
-## Testes
-
-```
-py -m unittest
-```
-
-Eles cobrem a simulação e o save, sem abrir a janela.
 
 ## Licença
 

@@ -528,6 +528,40 @@ class Imagens(unittest.TestCase):
         self.assertEqual(ico[:6], b"\0\0\1\0\3\0")
 
 
+class Ingles(unittest.TestCase):
+    """Carrega uma copia separada do programa, para o ingles nao vazar nos outros testes."""
+    def setUp(self):
+        l = importlib.machinery.SourceFileLoader("aquario_en", str(Path(__file__).with_name("aquario.pyw")))
+        self.en = importlib.util.module_from_spec(importlib.util.spec_from_loader("aquario_en", l))
+        l.exec_module(self.en)
+        self.en.aplicar_idioma("en")
+        self.en.aplicar_idioma("en")          # aplicar duas vezes nao traduz duas vezes
+
+    def test_catalogos(self):
+        en = self.en
+        self.assertEqual(en.ESPECIES["palhaco"][0], "Clownfish")
+        self.assertEqual(en.CONQUISTAS["refeicao"][:2], ("First meal", "a fish ate"))
+        self.assertEqual(en.FASES[0][1], "fry")
+        self.assertEqual(en.tr("Limpar a água (%d%% suja)") % 30, "Clean the water (30% dirty)")
+        self.assertEqual([b[1] for b in en.Janela.BOTOES][:2], ["[feed]", "[pet]"])
+        p = en.Peixe({"nome": "Bubble", "especie": "palhaco", "jeito": "curioso", "xp": 300})
+        self.assertEqual(en.descrever(p, jeito=True), "Bubble, curious adult clownfish")
+
+    def test_modelos_tem_os_mesmos_campos(self):
+        import re
+        campos = re.compile(r"%[-\d.]*[sd%]")
+        for pt, ingles in self.en.EN.items():
+            self.assertEqual(campos.findall(pt), campos.findall(ingles), pt)
+
+    def test_nada_sem_traducao(self):
+        import re
+        texto = Path(__file__).with_name("aquario.pyw").read_text("utf-8")
+        usados = set(re.findall(r'tr\("((?:[^"\\]|\\.)*)"\)', texto))
+        faltando = [u for u in usados if bytes(u, "utf-8").decode("unicode_escape").encode("latin-1").decode("utf-8")
+                    not in self.en.EN and re.search(r"[a-zà-ú]{3}", u)]
+        self.assertEqual(faltando, [])
+
+
 class ClimaTeste(Base):
     def responder(self, *respostas):
         return mock.patch.object(aq.Clima, "_json", staticmethod(mock.Mock(side_effect=respostas)))

@@ -1,0 +1,135 @@
+# ASCII Aquarium
+
+[Português](README.md) · **English**
+
+An animated aquarium made only of text characters that lives in a corner of your Windows desktop. The fish eat, grow, play, lay eggs, and react to you and to your PC.
+
+![Aquarium preview](previa.gif)
+
+*Simulated preview. On Windows, the dark background becomes transparent.*
+
+## Download
+
+- **Easiest:** download `AquarioASCII.exe` from the [latest release](../../releases/latest) and double-click it. Nothing to install.
+- **With Python:** download `aquario.pyw` and double-click it. You need Python 3.8 or newer, with **tcl/tk and IDLE** checked during installation.
+
+Windows may warn that the `.exe` comes from an unknown publisher. That happens because it doesn't have a paid digital signature. All the code is open here in the repository.
+
+The program picks English or Portuguese from your Windows language. You can change it in **Settings > Idioma / Language**.
+
+## How to use it
+
+- Hover over the aquarium to see the panel and buttons.
+- Click the water to drop food and click a fish to pet it. Hold a fish to carry it around.
+- Drag the sand to move the aquarium and drag the edges to resize it.
+- Right-click, or click `[menu]`, to see every option.
+- The icon next to the Windows clock shows and hides the aquarium.
+
+| Shortcut | Does |
+| --- | --- |
+| Ctrl+Alt+A | Feed |
+| Ctrl+Alt+H | Hide and show |
+| Ctrl+Alt+M | Open the menu |
+
+## The menu
+
+- **At the top:** feed, pet and shrimp. Clean, trim and open the bottle only show up when there's something to do.
+- **Fish:** pick, rename, resize, release, send to a friend and receive from a friend.
+- **Shop:** fish, pairing, bait, toys, decorations and themes, with your coin balance in the title.
+- **Aquarium:** theme, decorations, water, floor, plants, effects, clock and weather.
+- **Focus:** 15, 25 or 50 minute sessions that earn coins.
+- **Collection:** species, visitors, achievements, family tree, photo and GIF.
+- **Settings:** window, zoom, smoothness, reminders, automatic feeding, PC reactions, shortcuts, language and updates.
+
+## What it does
+
+**Fish**
+
+- Up to 8 fish of 7 species: little fish, clownfish, pleco, pufferfish, seahorse, jellyfish and swordfish
+- They grow through 6 stages, sleep at night, follow the mouse and chew when they eat
+- Each one has a personality: curious, shy, greedy, playful or lazy
+- Two happy adults lay an egg. The baby blends its parents' colors and inherits one parent's species and personality. Sometimes a legendary fish is born
+- They play tag, push the ball around and swim through the ring
+
+**Visitors**
+
+- 18 visitors, such as a shark, a whale, a turtle, a diver and a message in a bottle
+- Some are rare, and others only show up at night, in October or in December
+
+**Care and progress**
+
+- Hunger, dirt and plant growth keep going while the program is closed, but the fish never die
+- Reminders: a fish shows up carrying a little sign, like "drink water"
+- Automatic feeding at the times you choose
+- 26 achievements, 4 of them secret
+
+**Environment**
+
+- 4 themes, 4 decorations, salt or fresh water, a sand, gravel or stone floor and 3 kinds of plants
+- Light that follows sunrise and sunset in your city, and rain when it's raining there
+- Decorations for Carnival, autumn, June festivals, Halloween, Christmas and New Year's
+- Clock and weather anywhere in the aquarium
+
+**On Windows**
+
+- Stays on top of your windows or only on the desktop, and hides during fullscreen games
+- Reacts to nearby clicks, your activity, CPU load, internet outages and sound
+- Takes photos and records GIFs of the aquarium, saved to Pictures
+- Starts with Windows, if you want it to
+
+## Trading fish with friends
+
+In **Fish > Send to a friend**, the fish becomes a text code that is copied automatically. Your friend pastes it in **Fish > Receive a fish from a friend** and gets a copy as a fry, with the same color, species and personality. Your fish stays with you.
+
+## Coins
+
+| Earn | | Spend | |
+| --- | --- | --- | --- |
+| To start | 50 | Shrimp | 5 |
+| Each minute of focus | 1 | Bait for visitors | 10 |
+| Cleaning or trimming, from 40% | 3 | Pair up | 20 |
+| Regular achievement | 10 | New fish | 30 to 70 |
+| Secret achievement | 25 | Decorations and toys | 15 to 50 |
+| Message in a bottle | 15 | Themes | 40 |
+
+## Updates
+
+In **Settings > Updates**, the program checks GitHub for a newer version. If there is one, it shows what's new, updates itself and reopens, with your fish intact. By default it also checks once a day on its own. The previous version is kept, and the menu lets you go back to it.
+
+## Internet and privacy
+
+The program only uses the internet in two cases:
+
+- **Weather:** if you pick a city, it sends the name and coordinates to [Open-Meteo](https://open-meteo.com/).
+- **Updates:** when you ask, or once a day if that option is on. It only downloads the program from this repository.
+
+The PC reactions only use levels: how long since your last activity, whether a mouse button was pressed, CPU and memory usage, the internet status as Windows reports it, and the output volume. The program doesn't read keystrokes, doesn't record audio and doesn't store any of these readings.
+
+## Command line
+
+| To | Run |
+| --- | --- |
+| Open in the terminal | `py aquario.pyw --terminal` |
+| Drop food into the open aquarium | `py aquario.pyw alimentar` |
+| See how the fish are doing | `py aquario.pyw status` |
+| Update from the terminal | `py aquario.pyw atualizar` |
+
+## Where the save file lives
+
+In `.aquario-ascii`, inside your user folder. The program saves every 30 seconds and when it closes, and keeps a backup copy. If something goes wrong, the error is written to `erro.log` in the same folder.
+
+## For developers
+
+- `py -m unittest` runs the simulation tests without opening a window.
+- `py janela_windows.py` opens the real aquarium on Windows for a few seconds and tests the tray icon, shortcuts, screen capture and GIF.
+- On every push, GitHub runs the tests on Linux and Windows. Pushing a tag like `v1.6.0` builds the `.exe` and creates the release.
+
+The code and its comments are in Portuguese; the user interface is available in both languages.
+
+## Inspiration
+
+[ASCII Aquarium](https://github.com/POWER-PILL/ASCII-Aquarium), for ESP32 screens, and the classic [Asciiquarium](https://robobunny.com/projects/asciiquarium). The code here was written from scratch.
+
+## License
+
+[MIT](LICENSE)

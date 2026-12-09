@@ -25,8 +25,31 @@ import zlib
 from functools import lru_cache
 from pathlib import Path
 
-VERSAO = "1.5.1"                  # suba a cada envio ao GitHub: e o que o atualizador compara
+VERSAO = "1.6.0"                  # suba a cada envio ao GitHub: e o que o atualizador compara
 REPOSITORIO = "gustavo-B-bueno/aquario-ascii-ptbr"
+
+# ----------------------------------------------------------------- idioma
+IDIOMA = "pt"
+EN = {}                                   # preenchido mais abaixo, junto dos textos
+
+
+def tr(texto):
+    """Traduz um texto do programa para o idioma escolhido."""
+    return EN.get(texto, texto) if IDIOMA == "en" else texto
+
+
+def idioma_do_sistema():
+    """Portugues se o Windows (ou o sistema) estiver em portugues; senao, ingles."""
+    try:
+        if sys.platform == "win32":
+            import ctypes
+            return "pt" if ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF == 0x16 else "en"
+        import locale
+        nome = os.environ.get("LC_ALL") or os.environ.get("LANG") or (locale.getlocale()[0] or "")
+        return "pt" if nome.lower().startswith("pt") else "en"
+    except Exception:
+        return "pt"
+
 
 # ------------------------------------------------------------------ ajustes
 FPS = 30
@@ -573,7 +596,7 @@ def instalar_codigo(texto, destino):
     """
     destino = Path(destino)
     if not ler_versao(texto) or "class Aquario" not in texto:
-        raise ValueError("o arquivo baixado não é do Aquário ASCII")
+        raise ValueError(tr("o arquivo baixado não é do Aquário ASCII"))
     compile(texto, str(destino), "exec")      # erro de sintaxe para aqui
     novo, anterior = destino.with_name(destino.name + ".novo"), destino.with_name(destino.name + ".anterior")
     novo.write_text(texto, encoding="utf-8")
@@ -631,7 +654,7 @@ class Atualizador:
             texto = self._baixar(self.ARQUIVO)
             versao = ler_versao(texto)
             if not versao:
-                self.resposta = ("erro", "não reconheci o arquivo do GitHub")
+                self.resposta = ("erro", tr("não reconheci o arquivo do GitHub"))
             elif versao <= ler_versao('VERSAO = "%s"' % VERSAO):
                 self.resposta = ("em_dia",)
             else:
@@ -643,7 +666,7 @@ class Atualizador:
                     pass
                 self.resposta = self.disponivel = ("nova", versao, texto, novidade)
         except Exception as e:                # sem internet, GitHub fora do ar...
-            self.resposta = ("erro", "sem conexão com o GitHub (%s)" % type(e).__name__)
+            self.resposta = ("erro", tr("sem conexão com o GitHub (%s)") % type(e).__name__)
         finally:
             self.ocupado = False
 
@@ -654,13 +677,13 @@ class Atualizador:
             versao = ler_versao('VERSAO = "%s"' % str(r.get("tag_name", "")).lstrip("v"))
             exe = next((a["browser_download_url"] for a in r.get("assets", []) if a["name"].endswith(".exe")), None)
             if not versao or not exe:
-                self.resposta = ("erro", "não achei o .exe no GitHub")
+                self.resposta = ("erro", tr("não achei o .exe no GitHub"))
             elif versao <= ler_versao('VERSAO = "%s"' % VERSAO):
                 self.resposta = ("em_dia",)
             else:
                 self.resposta = self.disponivel = ("nova", versao, exe, str(r.get("name") or "")[:90])
         except Exception as e:
-            self.resposta = ("erro", "sem conexão com o GitHub (%s)" % type(e).__name__)
+            self.resposta = ("erro", tr("sem conexão com o GitHub (%s)") % type(e).__name__)
         finally:
             self.ocupado = False
 
@@ -678,7 +701,7 @@ def arquivo_anterior():
 def trocar_exe(conteudo):
     """Troca o .exe em uso: o Windows deixa renomear um .exe aberto, so nao apagar."""
     if conteudo[:2] != b"MZ" or len(conteudo) < 1_000_000:
-        raise ValueError("o arquivo baixado não é um programa válido")
+        raise ValueError(tr("o arquivo baixado não é um programa válido"))
     exe, anterior = programa(), arquivo_anterior()
     novo = exe.with_name(exe.stem + ".novo.exe")
     novo.write_bytes(conteudo)
@@ -803,7 +826,7 @@ def capturar_tela(x, y, w, h):
         cab = Cabecalho(ctypes.sizeof(Cabecalho), w, -h, 1, 32, 0, 0, 0, 0, 0, 0)
         buf = ctypes.create_string_buffer(w * h * 4)
         if not g.GetDIBits(mem, bmp, 0, h, buf, ctypes.byref(cab), 0):
-            raise OSError("não consegui ler a tela")
+            raise OSError(tr("não consegui ler a tela"))
         return buf.raw
     finally:
         g.DeleteObject(bmp)
@@ -878,7 +901,7 @@ class Bandeja:
         self.aviso = Aviso()
         self.aviso.tam, self.aviso.hwnd, self.aviso.id = ctypes.sizeof(Aviso), self.hwnd, 1
         self.aviso.flags, self.aviso.msg, self.aviso.icone = 1 | 2 | 4, self.CHAMADA, ico
-        self.aviso.dica = "Aquário ASCII"
+        self.aviso.dica = tr("Aquário ASCII")
         self.shell.Shell_NotifyIconW.argtypes = [w.DWORD, ctypes.POINTER(Aviso)]
         self.shell.Shell_NotifyIconW(0, ctypes.byref(self.aviso))
         u.RegisterHotKey.argtypes = [w.HWND, ctypes.c_int, w.UINT, w.UINT]
@@ -1036,7 +1059,7 @@ class Aquario:
         self._ler_config(d.get("config") if isinstance(d.get("config"), dict) else {})
         self.peixes = [Peixe(p) for p in d["peixes"][:MAX_PEIXES]] if d else []
         if not self.peixes:
-            self.peixes = [Peixe({"nome": "Bolha", "matiz": 0.08, "corpo": "("})]
+            self.peixes = [Peixe({"nome": tr("Bolha"), "matiz": 0.08, "corpo": "("})]
         self.relogio_real = _numero(d.get("visto"), time.time(), 0, 1e11)
         self._ler_estado(d.get("estado") if isinstance(d.get("estado"), dict) else {})
         for p in self.peixes:                 # peixes de saves antigos entram no historico
@@ -1280,11 +1303,11 @@ class Aquario:
     def ganhar(self, n):
         if n:
             self.moedas += n
-            self.avisar("+%d moedas" % n)
+            self.avisar(tr("+%d moedas") % n)
 
     def gastar(self, n):
         if self.moedas < n:
-            self.avisar("Faltam %d moedas" % (n - self.moedas))
+            self.avisar(tr("Faltam %d moedas") % (n - self.moedas))
             return False
         self.moedas -= n
         return True
@@ -1326,14 +1349,14 @@ class Aquario:
         """Cola o codigo de um amigo. Devolve o peixe, ou um texto dizendo o problema."""
         d = ler_codigo_peixe(texto)
         if not d:
-            return "Código inválido. Confira se copiou tudo."
+            return tr("Código inválido. Confira se copiou tudo.")
         if self.vagas() <= 0:
-            return "O aquário está cheio."
+            return tr("O aquário está cheio.")
         p = Peixe({k: d.get(k) for k in ("nome", "especie", "jeito", "matiz", "corpo", "lendario")})
         p.saciedade, p.y = 70.0, 2.5            # chega como alevino, bem alimentado
         self.contas["presentes"] += 1
         self.festa(p.x, p.y)
-        self.avisar("%s chegou de presente!" % p.nome)
+        self.avisar(tr("%s chegou de presente!") % p.nome)
         return self._chegar(p, "amigo")
 
     def soltar(self, p):
@@ -1341,7 +1364,7 @@ class Aquario:
             self.peixes.remove(p)
             if p.id in self.historico:
                 self.historico[p.id]["saiu"] = True
-            self.avisar("%s voltou para o mar" % p.nome)
+            self.avisar(tr("%s voltou para o mar") % p.nome)
             self.salvar()
 
     def comprar_tema(self, t):
@@ -1364,7 +1387,7 @@ class Aquario:
         if self.visita or self.prox_visita < 6 or not self.gastar(PRECO_ISCA):
             return
         self.prox_visita = 5.0
-        self.avisar("Algo se aproxima...")
+        self.avisar(tr("Algo se aproxima..."))
         self.salvar()
 
     # -- filhotes
@@ -1387,11 +1410,11 @@ class Aquario:
                     "matiz": (a.matiz + dif * random.uniform(.2, .8) + random.gauss(0, .03)) % 1,
                     "corpo": puxou.corpo, "especie": puxou.especie,
                     "jeito": random.choice((a.jeito, b.jeito)), "lendario": random.random() < chance,
-                    "pais": "%s e %s" % (a.nome, b.nome), "pais_id": [a.id, b.id]}
+                    "pais": tr("%s e %s") % (a.nome, b.nome), "pais_id": [a.id, b.id]}
         self.ultimo_ovo = time.time()
         for p in (a, b):
             self.efeito(p.x, p.y - 1.2 * p.tam, "<3", .95)
-        self.avisar("%s botaram um ovo!" % self.ovo["pais"])
+        self.avisar(tr("%s botaram um ovo!") % self.ovo["pais"])
         self.salvar()
 
     def chocar(self):
@@ -1402,7 +1425,7 @@ class Aquario:
         self.contas["filhotes"] += 1
         self.contas["lendarios"] += p.lendario
         self.festa(p.x, p.y)
-        self.avisar("Nasceu %s%s!" % (p.nome, ", um peixe lendário" if p.lendario else ""))
+        self.avisar(tr("Nasceu %s%s!") % (p.nome, tr(", um peixe lendário") if p.lendario else ""))
         return self._chegar(p, "ovo", o.get("pais_id", []))
 
     # -- foco (pomodoro)
@@ -1418,18 +1441,18 @@ class Aquario:
             pausa = 10 if s["min"] >= 50 else 5
             self.sessao = {"tipo": "pausa", "min": pausa, "fim": time.time() + pausa * 60}
             self.contas["focos"] += 1
-            self.avisar("Foco concluído! Hora da pausa")
+            self.avisar(tr("Foco concluído! Hora da pausa"))
             self.ganhar(s["min"])
             self.salvar()
         else:
             self.sessao = None
-            self.avisar("Fim da pausa")
+            self.avisar(tr("Fim da pausa"))
 
     def linhas_relogio(self):
         linhas = []
         if self.sessao:
             seg = max(0, math.ceil(self.sessao["fim"] - time.time()))
-            linhas.append("%s %02d:%02d" % (self.sessao["tipo"], seg // 60, seg % 60))
+            linhas.append("%s %02d:%02d" % (tr(self.sessao["tipo"]), seg // 60, seg % 60))
         clima = self.clima.atual() if self.config["cidade"] else None
         if clima:
             linhas.append("%d°C  %d%%" % clima[:2])
@@ -1498,7 +1521,7 @@ class Aquario:
         for k, (nome, _, secreta, teste) in CONQUISTAS.items():
             if k not in self.conquistas and teste(self):
                 self.conquistas.append(k)
-                self.avisar("Conquista: " + nome)
+                self.avisar(tr("Conquista: ") + nome)
                 self.ganhar(25 if secreta else 10)
                 self.salvar()
         self._receber_cidade()
@@ -1509,10 +1532,10 @@ class Aquario:
         if c:
             self.config["cidade"] = c
             self.clima.dados, self.clima.proxima = None, 0.0
-            self.avisar("Clima de %s, %s" % (c["nome"], c["regiao"]) if c["regiao"] else "Clima de " + c["nome"])
+            self.avisar(tr("Clima de %s, %s") % (c["nome"], c["regiao"]) if c["regiao"] else tr("Clima de ") + c["nome"])
             self.salvar()
         elif c is False:
-            self.avisar("Não achei a cidade (há internet?)")
+            self.avisar(tr("Não achei a cidade (há internet?)"))
 
     def _refeicao_vencida(self, antes, agora):
         """Algum horario passou desde a ultima checagem? Vale tambem para o tempo
@@ -1531,7 +1554,7 @@ class Aquario:
         self.cpu, self.mem, self.ocioso = cpu, mem, ocioso
         if online != self.online:
             self.online = online
-            self.avisar("A internet voltou!" if online else "A internet caiu")
+            self.avisar(tr("A internet voltou!") if online else tr("A internet caiu"))
 
     def susto(self, x, y):
         """Clique perto do aquario: onda na agua e peixes se afastando."""
@@ -1711,7 +1734,7 @@ class Aquario:
             v["feito"] = True
             self.contas["garrafas"] += 1
             self.festa(v["x"], v["y"] + 1)
-            self.avisar("Mensagem: " + random.choice(RECADOS))
+            self.avisar(tr("Mensagem: ") + random.choice(RECADOS))
             self.ganhar(15)
             self.salvar()
 
@@ -1740,7 +1763,7 @@ class Aquario:
         ageis.sort(key=lambda p: (p.jeito != "brincalhao", random.random()))
         a, q = ageis[0], ageis[1]
         self.brincadeira = {"pega": a, "foge": q, "fim": self.t + random.uniform(10, 16), "trava": self.t + .8}
-        self.efeito(a.x, a.y - 1.6, "pega-pega!", .3, 0, -.8, 1.6)
+        self.efeito(a.x, a.y - 1.6, tr("pega-pega!"), .3, 0, -.8, 1.6)
         self.contas["pegas"] += 1
 
     def _mexer_bola(self, dt):
@@ -1974,11 +1997,11 @@ class Aquario:
                 if self.t - p.ult_som > 1.1:          # um recado por vez, para nao poluir
                     p.ult_som = self.t
                     self.efeito(boca, p.y - p.alto(self.terminal) - .6,
-                                "yum!" if camarao else random.choice(MASTIGAR), .13, p.lado * .3, -.8, 1.3)
+                                tr("yum!") if camarao else random.choice(MASTIGAR), .13, p.lado * .3, -.8, 1.3)
                 for _ in range(random.randint(1, 2)):
                     self.bolhas.append([boca + random.uniform(-.5, .5), p.y - .4, random.random() * 6, .2])
                 if p.fase > antes:
-                    self.efeito(p.x, p.y - 1.8, p.nome + " cresceu!", .15, 0, -.8, 3.0)
+                    self.efeito(p.x, p.y - 1.8, tr("%s cresceu!") % p.nome, .15, 0, -.8, 3.0)
                     self.festa(p.x, p.y)
                     self.salvar()
                 return
@@ -2068,7 +2091,7 @@ class Aquario:
             r.car(p.x, y + .55, "|", cor(.1, .5, .55))
         if not self.online:
             p = self.peixes[0]
-            self._centrado(r, p.x, max(1.6, p.y - p.alto(self.terminal) - 1.2), "[sem internet]", cor(.0, .9, .65))
+            self._centrado(r, p.x, max(1.6, p.y - p.alto(self.terminal) - 1.2), tr("[sem internet]"), cor(.0, .9, .65))
         self._desenhar_sujeira(r, luz)
         for x, y, txt, h, _, _, vida, total in self.efeitos:
             c = cor(h, .95, .25 + .45 * min(1, vida / total * 1.6))
@@ -2601,7 +2624,7 @@ class Maquina:
 
 
 class Janela:
-    BOTOES = [(2.5, "[alimentar]"), (14.5, "[carinho]"), (24.5, "[-]"), (28.5, "[+]"), (32.5, "[menu]")]
+    BOTOES = []                           # montados em aplicar_idioma: (x, texto, acao)
     SETAS = ({"n": "size_ns", "s": "size_ns", "e": "size_we", "w": "size_we", "nw": "size_nw_se",
               "se": "size_nw_se", "ne": "size_ne_sw", "sw": "size_ne_sw"} if WINDOWS else
              {"n": "top_side", "s": "bottom_side", "e": "right_side", "w": "left_side",
@@ -2618,10 +2641,12 @@ class Janela:
                 ctypes.windll.shcore.SetProcessDpiAwareness(1)
             except (AttributeError, OSError):
                 pass
+        if not Janela.BOTOES:
+            aplicar_idioma(IDIOMA)
         self.aq = Aquario()
         self.raiz = raiz = tk.Tk()
         raiz.withdraw()
-        raiz.title("Aquário ASCII")
+        raiz.title(tr("Aquário ASCII"))
         raiz.overrideredirect(True)
         familias = set(tkfont.families(raiz))
         self.familia = next((f for f in ("Cascadia Mono", "Consolas", "Menlo", "DejaVu Sans Mono")
@@ -2930,7 +2955,7 @@ class Janela:
             p.preso, self.arrasto = False, None
             p.vx, p.vy = limitar(p.vx, -12, 12), limitar(p.vy, -6, 6)
             p.humor = min(100, p.humor + 1)
-            self.aq.efeito(p.x, p.y - p.alto() - .8, "uhul!", .55, 0, -.9, 1.2)
+            self.aq.efeito(p.x, p.y - p.alto() - .8, tr("uhul!"), .55, 0, -.9, 1.2)
             return
         if a[5] and a[4]:
             self.esticar(e.x_root - a[0], e.y_root - a[1])
@@ -2948,9 +2973,9 @@ class Janela:
         x, y = self.celula(e)
         if y >= CHAO:
             ux = e.x / self.ui.cw
-            for bx, nome in self.BOTOES:
+            for bx, nome, acao in self.BOTOES:
                 if e.y >= self.h - self.barra and bx - .4 <= ux <= bx + len(nome) + .4:
-                    return self.botao(nome, e)
+                    return self.botao(acao, e)
             return
         pl = self.aq.placa
         if pl and abs(x - pl["peixe"].x) < len(pl["texto"]) / 2 + 3 and abs(y - pl["peixe"].y) < pl["peixe"].alto() + 2.5:
@@ -2966,14 +2991,14 @@ class Janela:
             self.aq.alimentar(x)
 
     def botao(self, nome, e):
-        if nome == "[alimentar]":
+        if nome == "alimentar":
             self.aq.alimentar()
-        elif nome == "[carinho]":
+        elif nome == "carinho":
             self.aq.carinho(self.foco)
-        elif nome == "[menu]":
+        elif nome == "menu":
             self.menu(e)
         else:
-            self.aq.redimensionar(self.foco, .1 if nome == "[+]" else -.1)
+            self.aq.redimensionar(self.foco, .1 if nome == "+" else -.1)
 
     # -- menu
     def tema(self):
@@ -2991,21 +3016,21 @@ class Janela:
         def grupo(pai, titulo=None, estado="normal"):
             g = tk.Menu(pai, **self.tema())
             if titulo:
-                pai.add_cascade(label="    " + titulo, menu=g, state=estado)
+                pai.add_cascade(label="    " + tr(titulo), menu=g, state=estado)
             return g
 
         # letra de largura fixa: as marcas ficam alinhadas em coluna
         def item(menu, texto, acao, estado="normal"):
-            menu.add_command(label="    " + texto, command=acao or (lambda: None), state=estado)
+            menu.add_command(label="    " + tr(texto), command=acao or (lambda: None), state=estado)
 
         def caixa(menu, texto, ligado, acao):
-            menu.add_command(label=("[x] " if ligado else "[ ] ") + texto, command=acao or (lambda: None))
+            menu.add_command(label=("[x] " if ligado else "[ ] ") + tr(texto), command=acao or (lambda: None))
 
         def escolha(menu, texto, atual, acao):
-            menu.add_command(label=("(o) " if atual else "( ) ") + texto, command=acao)
+            menu.add_command(label=("(o) " if atual else "( ) ") + tr(texto), command=acao)
 
         def preco(menu, texto, valor, acao, pode=True):
-            menu.add_command(label="    %s ($%d)" % (texto, valor), command=acao,
+            menu.add_command(label="    %s ($%d)" % (tr(texto), valor), command=acao,
                              state="normal" if pode and aq.moedas >= valor else "disabled")
 
         solto = "disabled" if cfg["travado"] else "normal"
@@ -3022,37 +3047,36 @@ class Janela:
         if aq.garrafa():
             item(m, "Abrir a garrafa!", aq.abrir_garrafa)
         if aq.sujeira >= 5:
-            item(m, "Limpar a água (%d%% suja)" % aq.sujeira, aq.limpar)
+            item(m, tr("Limpar a água (%d%% suja)") % aq.sujeira, aq.limpar)
         if aq.mato >= 5:
-            item(m, "Podar as algas (%d%% altas)" % aq.mato, aq.podar)
+            item(m, tr("Podar as algas (%d%% altas)") % aq.mato, aq.podar)
         nova = self.atualizador.disponivel
         if nova:
-            item(m, "Instalar a versão %s" % nome_versao(nova[1]), self.instalar)
+            item(m, tr("Instalar a versão %s") % nome_versao(nova[1]), self.instalar)
         m.add_separator()
 
         # -- peixes: cuidar dos que voce ja tem
         g = grupo(m, "Peixes")
         for q in aq.peixes:
-            escolha(g, "%s, %s %s, %s%s" % (q.nome, ESPECIES[q.especie][0].lower(), FASES[q.fase][1],
-                                            JEITOS[q.jeito], " *" if q.lendario else ""), q is p,
+            escolha(g, descrever(q, jeito=True), q is p,
                     lambda q=q: setattr(self, "foco", q))
         if aq.ovo:
             falta = max(1, math.ceil((aq.ovo["nasce"] - time.time()) / 60))
-            item(g, "Ovo: nasce em %d min" % falta, None, "disabled")
+            item(g, tr("Ovo: nasce em %d min") % falta, None, "disabled")
         g.add_separator()
-        item(g, "Renomear " + p.nome + "...", lambda: self.renomear(p))
-        item(g, "Aumentar " + p.nome, lambda: aq.redimensionar(p, .1))
-        item(g, "Diminuir " + p.nome, lambda: aq.redimensionar(p, -.1))
-        item(g, "Soltar " + p.nome + " no mar...", lambda: self.soltar_no_mar(p),
+        item(g, tr("Renomear %s...") % p.nome, lambda: self.renomear(p))
+        item(g, tr("Aumentar %s") % p.nome, lambda: aq.redimensionar(p, .1))
+        item(g, tr("Diminuir %s") % p.nome, lambda: aq.redimensionar(p, -.1))
+        item(g, tr("Soltar %s no mar...") % p.nome, lambda: self.soltar_no_mar(p),
              "normal" if len(aq.peixes) > 1 else "disabled")
-        item(g, "Enviar %s a um amigo..." % p.nome, lambda: self.enviar_peixe(p))
+        item(g, tr("Enviar %s a um amigo...") % p.nome, lambda: self.enviar_peixe(p))
         item(g, "Receber peixe de um amigo...", self.receber_peixe, "normal" if aq.vagas() > 0 else "disabled")
         g.add_separator()
         caixa(g, "Nadar em cardume", cfg["cardume"], liga("cardume"))
 
         # -- loja: tudo o que custa moedas
-        g = grupo(m, "Loja   $%d" % aq.moedas)
-        c = grupo(g, "Peixe novo (%d de %d)" % (len(aq.peixes), MAX_PEIXES), "normal" if aq.vagas() > 0 else "disabled")
+        g = grupo(m, tr("Loja   $%d") % aq.moedas)
+        c = grupo(g, tr("Peixe novo (%d de %d)") % (len(aq.peixes), MAX_PEIXES), "normal" if aq.vagas() > 0 else "disabled")
         for k, (nome, valor, _, _, _, faz) in ESPECIES.items():
             preco(c, nome + ", " + faz, valor, lambda k=k: self.novo(k))
         preco(g, "Formar casal", PRECO_CASAL, aq.formar_casal, bool(aq.casal()))
@@ -3065,7 +3089,7 @@ class Janela:
             c = grupo(g, titulo)
             for k, (nome, valor) in catalogo.items():
                 if k in tem:
-                    item(c, nome + ", já é seu", None, "disabled")
+                    item(c, nome + tr(", já é seu"), None, "disabled")
                 else:
                     preco(c, nome, valor, lambda k=k, f=comprar: f(k))
 
@@ -3086,7 +3110,7 @@ class Janela:
         if visiveis:
             c.add_separator()
             for k in visiveis:
-                item(c, "Mover " + ENFEITES[k][0].lower() + " com o mouse", lambda k=k: setattr(self, "movendo", k))
+                item(c, tr("Mover %s com o mouse") % ENFEITES[k][0].lower(), lambda k=k: setattr(self, "movendo", k))
         if not aq.enfeites and not aq.brinquedos:
             item(c, "Compre na Loja", None, "disabled")
         g.add_separator()
@@ -3116,35 +3140,35 @@ class Janela:
             if fy:
                 d.add_separator()
             for nx, fx in (("à esquerda", 0.0), ("no centro", .5), ("à direita", 1.0)):
-                escolha(d, ny + ", " + nx, cfg["pos_relogio"] == [fx, fy],
+                escolha(d, tr(ny) + ", " + tr(nx), cfg["pos_relogio"] == [fx, fy],
                         lambda v=(fx, fy): self.mudar("pos_relogio", list(v)))
         c.add_separator()
         cidade = cfg["cidade"]
-        item(c, "Cidade do clima: %s..." % (cidade["nome"] if cidade else "escolher"), self.escolher_cidade)
+        item(c, tr("Cidade do clima: %s...") % (cidade["nome"] if cidade else tr("escolher")), self.escolher_cidade)
         if cidade:
             item(c, "Desligar o clima", lambda: self.mudar("cidade", None))
 
         # -- foco e conquistas
-        g = grupo(m, "Foco" + ("   " + aq.linhas_relogio()[0] if aq.sessao else ""))
+        g = grupo(m, tr("Foco") + ("   " + aq.linhas_relogio()[0].split()[-1] if aq.sessao else ""))
         if aq.sessao:
-            item(g, "Cancelar " + aq.sessao["tipo"], lambda: setattr(aq, "sessao", None))
+            item(g, tr("Cancelar %s") % tr(aq.sessao["tipo"]), lambda: setattr(aq, "sessao", None))
             g.add_separator()
         for minutos in (15, 25, 50):
-            item(g, "Focar %d min (ganha $%d)" % (minutos, minutos), lambda n=minutos: aq.iniciar_foco(n))
+            item(g, tr("Focar %d min (ganha $%d)") % (minutos, minutos), lambda n=minutos: aq.iniciar_foco(n))
         g = grupo(m, "Coleção")
         vistas = aq.especies_vistas()
-        c = grupo(g, "Espécies   %d de %d" % (len(vistas), len(ESPECIES)))
+        c = grupo(g, tr("Espécies   %d de %d") % (len(vistas), len(ESPECIES)))
         for k, (nome, *_, faz) in ESPECIES.items():
             caixa(c, nome + ", " + faz if k in vistas else "???", k in vistas, None)
-        c = grupo(g, "Visitantes   %d de %d" % (len(aq.vistos), len(VISITANTES)))
+        c = grupo(g, tr("Visitantes   %d de %d") % (len(aq.vistos), len(VISITANTES)))
         dicas = {"lanterna": "só à noite", "treno": "só em dezembro", "fantasma": "só em outubro",
                  "ovni": "muito raro", "submarino": "raro", "monstro": "raro"}
         for k, v in VISITANTES.items():
-            caixa(c, v[0] if k in aq.vistos else "???" + (", " + dicas[k] if k in dicas else ""), k in aq.vistos, None)
-        c = grupo(g, "Conquistas   %d de %d" % (len(aq.conquistas), len(CONQUISTAS)))
+            caixa(c, v[0] if k in aq.vistos else "???" + (", " + tr(dicas[k]) if k in dicas else ""), k in aq.vistos, None)
+        c = grupo(g, tr("Conquistas   %d de %d") % (len(aq.conquistas), len(CONQUISTAS)))
         for k, (nome, desc, secreta, _) in CONQUISTAS.items():
             tem = k in aq.conquistas
-            caixa(c, "???: conquista secreta" if secreta and not tem else nome + ": " + desc, tem, None)
+            caixa(c, tr("???: conquista secreta") if secreta and not tem else nome + ": " + desc, tem, None)
         item(g, "Árvore da família...", self.ver_familia)
         g.add_separator()
         pode = "normal" if WINDOWS else "disabled"
@@ -3174,8 +3198,8 @@ class Janela:
             escolha(c, nome, cfg["escala"] == v, lambda v=v: self.mudar("escala", v))
         c = grupo(g, "Fluidez")
         for v, nome in ((60, "Suave, 60 fps"), (30, "Econômica, 30 fps")):
-            reduzido = " (PC ocupado, usando 30)" if v == 60 and cfg["fps"] == 60 and self.fps == 30 else ""
-            escolha(c, nome + reduzido, cfg["fps"] == v, lambda v=v: self.mudar("fps", v))
+            reduzido = tr(" (PC ocupado, usando 30)") if v == 60 and cfg["fps"] == 60 and self.fps == 30 else ""
+            escolha(c, tr(nome) + reduzido, cfg["fps"] == v, lambda v=v: self.mudar("fps", v))
         c = grupo(g, "Lembretes")
         prontos = [x[0] for x in LEMBRETES_PRONTOS]
         for i, (texto, quando, ligado) in enumerate(cfg["lembretes"]):
@@ -3204,12 +3228,16 @@ class Janela:
             for i, nome in ((1, "Ctrl+Alt+A  alimentar"), (2, "Ctrl+Alt+H  esconder e mostrar"),
                             (3, "Ctrl+Alt+M  abrir o menu")):
                 ocupado = cfg["atalhos"] and not self.bandeja.atalhos_ok.get(i)
-                item(c, nome + ("  (em uso por outro programa)" if ocupado else ""), None, "disabled")
+                item(c, tr(nome) + (tr("  (em uso por outro programa)") if ocupado else ""), None, "disabled")
+        c = grupo(g, "Idioma / Language")
+        atual_idioma = cfg["idioma"] or IDIOMA
+        for k, nome in (("pt", "Português"), ("en", "English")):
+            escolha(c, nome, atual_idioma == k, lambda k=k: self.trocar_idioma(k))
         g.add_separator()
         c = grupo(g, "Atualização")
-        c.add_command(label="    Aquário ASCII %s" % VERSAO, state="disabled")
+        c.add_command(label="    %s %s" % (tr("Aquário ASCII"), VERSAO), state="disabled")
         if nova:
-            item(c, "Instalar a versão %s" % nome_versao(nova[1]), self.instalar)
+            item(c, tr("Instalar a versão %s") % nome_versao(nova[1]), self.instalar)
         item(c, "Procurando..." if self.atualizador.ocupado else "Procurar agora",
              lambda: self.atualizador.procurar(True), "disabled" if self.atualizador.ocupado else "normal")
         caixa(c, "Procurar sozinho uma vez por dia", cfg["atualizar_auto"], liga("atualizar_auto"))
@@ -3230,6 +3258,15 @@ class Janela:
         self.montar()
         self.camada()
         self.aq.salvar()
+
+    def trocar_idioma(self, k):
+        from tkinter import messagebox
+        if k == (self.aq.config["idioma"] or IDIOMA):
+            return
+        self.mudar("idioma", k)
+        if messagebox.askyesno("Aquário ASCII", "Reabrir agora para trocar o idioma?\n\n"
+                               "Restart now to change the language?", parent=self.raiz):
+            self.reiniciar()
 
     def mostrar_brinquedo(self, k):
         b = self.aq.brinquedos[k]
@@ -3259,7 +3296,7 @@ class Janela:
 
     def soltar_no_mar(self, p):
         from tkinter import messagebox
-        if messagebox.askyesno("Soltar no mar", "Soltar %s no mar? Não dá para desfazer." % p.nome,
+        if messagebox.askyesno(tr("Soltar no mar"), tr("Soltar %s no mar? Não dá para desfazer.") % p.nome,
                                parent=self.raiz):
             self.aq.soltar(p)
             self.foco = self.aq.peixes[0]
@@ -3284,25 +3321,25 @@ class Janela:
 
     def escolher_cidade(self):
         atual = self.aq.config["cidade"]
-        n = self.perguntar("Clima", "Cidade (ex.: Curitiba, PR).\nO nome é enviado ao Open-Meteo para buscar o clima.",
+        n = self.perguntar(tr("Clima"), tr("Cidade (ex.: Curitiba, PR).\nO nome é enviado ao Open-Meteo para buscar o clima."),
                            atual["nome"] if atual else "")
         if n:
-            self.aq.avisar("Procurando..." if self.aq.clima.procurar(n[:60]) else "Ocupado, tente de novo")
+            self.aq.avisar(tr("Procurando...") if self.aq.clima.procurar(n[:60]) else tr("Ocupado, tente de novo"))
 
     def alternar_refeicao(self, h):
         self.mudar("comida_auto", sorted(set(self.aq.config["comida_auto"]) ^ {h})[:12])
 
     def outro_horario(self):
-        n = self.perguntar("Comida automática", "Horário (ex.: 15:30):")
+        n = self.perguntar(tr("Comida automática"), tr("Horário (ex.: 15:30):"))
         if n:
             h = ler_horario(n)
             if h:
                 self.mudar("comida_auto", sorted(set(self.aq.config["comida_auto"]) | {h})[:12])
             else:
-                self.aq.avisar("Horário inválido")
+                self.aq.avisar(tr("Horário inválido"))
 
     def renomear(self, p):
-        n = self.perguntar("Renomear", "Novo nome:", p.nome)
+        n = self.perguntar(tr("Renomear"), tr("Novo nome:"), p.nome)
         if n:
             p.nome = n[:14]
             self.aq.salvar()
@@ -3336,7 +3373,7 @@ class Janela:
                 winreg.SetValueEx(k, "AquarioASCII", 0, winreg.REG_SZ, cmd)
         except OSError as erro:
             anotar_erro()
-            messagebox.showerror("Aquário ASCII", "Não consegui alterar: %s" % erro, parent=self.raiz)
+            messagebox.showerror(tr("Aquário ASCII"), tr("Não consegui alterar: %s") % erro, parent=self.raiz)
 
     def tela_cheia(self):
         """Verdadeiro quando ha jogo, video ou apresentacao em tela cheia."""
@@ -3458,27 +3495,27 @@ class Janela:
         if not resposta:
             return
         if resposta[0] == "nova":
-            texto = "Versão %s disponível" % nome_versao(resposta[1])
+            texto = tr("Versão %s disponível") % nome_versao(resposta[1])
             if at.manual:
                 self.perguntar_instalar(resposta)
             else:
-                self.aq.avisar(texto + ", veja no menu")
+                self.aq.avisar(texto + tr(", veja no menu"))
         elif at.manual:
             from tkinter import messagebox
             if resposta[0] == "em_dia":
-                messagebox.showinfo("Atualização", "Você já está na versão mais nova (%s)." % VERSAO,
+                messagebox.showinfo(tr("Atualização"), tr("Você já está na versão mais nova (%s).") % VERSAO,
                                     parent=self.raiz)
             else:
-                messagebox.showwarning("Atualização", "Não consegui procurar: %s." % resposta[1],
+                messagebox.showwarning(tr("Atualização"), tr("Não consegui procurar: %s.") % resposta[1],
                                        parent=self.raiz)
 
     def perguntar_instalar(self, nova):
         from tkinter import messagebox
-        texto = "Versão %s disponível (você tem a %s)." % (nome_versao(nova[1]), VERSAO)
+        texto = tr("Versão %s disponível (você tem a %s).") % (nome_versao(nova[1]), VERSAO)
         if nova[3]:
-            texto += "\n\nNovidade: " + nova[3]
-        texto += "\n\nInstalar agora? O aquário fecha e abre de novo, e seus peixes continuam."
-        if messagebox.askyesno("Atualização", texto, parent=self.raiz):
+            texto += "\n\n" + tr("Novidade: ") + nova[3]
+        texto += "\n\n" + tr("Instalar agora? O aquário fecha e abre de novo, e seus peixes continuam.")
+        if messagebox.askyesno(tr("Atualização"), texto, parent=self.raiz):
             self.instalar()
 
     def instalar(self):
@@ -3488,7 +3525,7 @@ class Janela:
             if not self.baixando:
                 import threading
                 self.baixando = {"pronto": None}
-                self.aq.avisar("Baixando a versão %s..." % nome_versao(nova[1]))
+                self.aq.avisar(tr("Baixando a versão %s...") % nome_versao(nova[1]))
 
                 def baixar():
                     try:
@@ -3501,7 +3538,7 @@ class Janela:
             instalar_codigo(nova[2], programa())
         except (OSError, ValueError, SyntaxError) as e:
             anotar_erro()
-            messagebox.showerror("Atualização", "Não consegui instalar: %s" % e, parent=self.raiz)
+            messagebox.showerror(tr("Atualização"), tr("Não consegui instalar: %s") % e, parent=self.raiz)
             return
         self.reiniciar()
 
@@ -3517,13 +3554,13 @@ class Janela:
             trocar_exe(b["pronto"])
         except Exception as e:
             anotar_erro()
-            return messagebox.showerror("Atualização", "Não consegui instalar: %s" % e, parent=self.raiz)
+            return messagebox.showerror(tr("Atualização"), tr("Não consegui instalar: %s") % e, parent=self.raiz)
         self.reiniciar()
 
     def voltar_versao(self, anterior):
         from tkinter import messagebox
-        if not messagebox.askyesno("Versão anterior", "Voltar para a versão que estava antes da última "
-                                   "atualização? O aquário fecha e abre de novo.", parent=self.raiz):
+        if not messagebox.askyesno(tr("Versão anterior"), tr("Voltar para a versão que estava antes da última "
+                                   "atualização? O aquário fecha e abre de novo."), parent=self.raiz):
             return
         try:
             if getattr(sys, "frozen", False):
@@ -3531,7 +3568,7 @@ class Janela:
             else:
                 instalar_codigo(anterior.read_text(encoding="utf-8"), programa())
         except (OSError, ValueError, SyntaxError) as e:
-            messagebox.showerror("Versão anterior", "Não consegui voltar: %s" % e, parent=self.raiz)
+            messagebox.showerror(tr("Versão anterior"), tr("Não consegui voltar: %s") % e, parent=self.raiz)
             return
         self.reiniciar()
 
@@ -3546,7 +3583,7 @@ class Janela:
             self.raiz.bell()
         placa = self.aq.placa
         if placa and placa is not self.placa_avisada and self.oculto and self.bandeja:
-            self.bandeja.notificar("Aquário ASCII", placa["texto"])   # escondido: avisa pelo Windows
+            self.bandeja.notificar(tr("Aquário ASCII"), placa["texto"])   # escondido: avisa pelo Windows
         self.placa_avisada = placa
 
     # -- bandeja e atalhos
@@ -3594,18 +3631,18 @@ class Janela:
             destino = pasta_imagens() / time.strftime("aquario %Y-%m-%d %H-%M-%S.png")
             destino.write_bytes(fazer_png(w, h, capturar_tela(x, y, w, h)))
             self.aq.contas["fotos"] += 1
-            self.aq.avisar("Foto salva em Imagens")
+            self.aq.avisar(tr("Foto salva em Imagens"))
             self.mostrar_arquivo(destino)
         except (OSError, ValueError) as e:
             anotar_erro()
-            self.aq.avisar("Não consegui tirar a foto")
+            self.aq.avisar(tr("Não consegui tirar a foto"))
         finally:
             self.fotografando = False
 
     def gravar_gif(self):
         if self.gif is None:
             self.fotografando, self.gif = True, []
-            self.aq.avisar("Gravando 3 segundos...")
+            self.aq.avisar(tr("Gravando 3 segundos..."))
             self.raiz.after(350, self._quadro_gif)
 
     def _quadro_gif(self):
@@ -3615,18 +3652,18 @@ class Janela:
         except OSError:
             anotar_erro()
             self.gif, self.fotografando = None, False
-            return self.aq.avisar("Não consegui gravar")
+            return self.aq.avisar(tr("Não consegui gravar"))
         if len(self.gif) < 36:                # 36 quadros a cada 83 ms = 3 s a 12 fps
             return self.raiz.after(83, self._quadro_gif)
         quadros, self.gif, self.fotografando = self.gif, None, False
-        self.aq.avisar("Montando o GIF...")
+        self.aq.avisar(tr("Montando o GIF..."))
         import threading
 
         def montar():
             try:
                 destino = pasta_imagens() / time.strftime("aquario %Y-%m-%d %H-%M-%S.gif")
                 destino.write_bytes(fazer_gif(w, h, quadros, 8))
-                self.raiz.after(0, lambda: (self.aq.avisar("GIF salvo em Imagens"), self.mostrar_arquivo(destino)))
+                self.raiz.after(0, lambda: (self.aq.avisar(tr("GIF salvo em Imagens")), self.mostrar_arquivo(destino)))
             except Exception:
                 anotar_erro()
         threading.Thread(target=montar, daemon=True).start()
@@ -3643,17 +3680,17 @@ class Janela:
         codigo = codigo_peixe(p)
         self.raiz.clipboard_clear()
         self.raiz.clipboard_append(codigo)
-        messagebox.showinfo("Enviar peixe", "O código de %s foi copiado. Mande para seu amigo colar em "
+        messagebox.showinfo(tr("Enviar peixe"), tr("O código de %s foi copiado. Mande para seu amigo colar em "
                             "Peixes > Receber peixe de um amigo.\n\nQuem recebe ganha uma cópia, como "
-                            "alevino. %s continua com você.\n\n%s" % (p.nome, p.nome, codigo), parent=self.raiz)
+                            "alevino. %s continua com você.\n\n%s") % (p.nome, p.nome, codigo), parent=self.raiz)
 
     def receber_peixe(self):
         from tkinter import messagebox
-        texto = self.perguntar("Receber peixe", "Cole o código que seu amigo mandou:")
+        texto = self.perguntar(tr("Receber peixe"), tr("Cole o código que seu amigo mandou:"))
         if texto:
             r = self.aq.receber_peixe(texto)
             if isinstance(r, str):
-                messagebox.showwarning("Receber peixe", r, parent=self.raiz)
+                messagebox.showwarning(tr("Receber peixe"), r, parent=self.raiz)
             else:
                 self.foco = r
 
@@ -3662,7 +3699,7 @@ class Janela:
         if self.janela_familia and self.janela_familia.winfo_exists():
             return self.janela_familia.lift()
         j = self.janela_familia = tk.Toplevel(self.raiz)
-        j.title("Árvore da família")
+        j.title(tr("Árvore da família"))
         j.configure(bg=PAINEL)
         texto = tk.Text(j, bg=PAINEL, fg="#cfe6f7", font=(self.familia, 10), bd=0, padx=14, pady=12,
                         width=60, height=22, highlightthickness=0)
@@ -3672,16 +3709,16 @@ class Janela:
         for i, v in h.items():
             geracoes.setdefault(v["geracao"], []).append((i, v))
         for g in sorted(geracoes):
-            texto.insert("end", "Geração %d\n" % g, "titulo")
+            texto.insert("end", tr("Geração %d") % g + "\n", "titulo")
             for i, v in geracoes[g]:
-                pais = " e ".join(h[x]["nome"] for x in v["pais"] if x in h)
-                origem = {"inicio": "o primeiro", "loja": "veio da loja", "amigo": "presente de um amigo",
-                          "ovo": "filho de " + pais if pais else "nasceu de um ovo"}[v["origem"]]
+                pais = tr(" e ").join(h[x]["nome"] for x in v["pais"] if x in h)
+                origem = {"inicio": tr("o primeiro"), "loja": tr("veio da loja"), "amigo": tr("presente de um amigo"),
+                          "ovo": tr("filho de %s") % pais if pais else tr("nasceu de um ovo")}[v["origem"]]
                 texto.insert("end", "  ><> ", "peixe%s" % i)
                 texto.tag_configure("peixe%s" % i, foreground=cor(v["matiz"], .9, .65))
                 texto.insert("end", "%s, %s%s\n" % (v["nome"], ESPECIES[v["especie"]][0].lower(),
-                                                    " lendário" if v["lendario"] else ""))
-                texto.insert("end", "      %s%s\n" % (origem, ", voltou para o mar" if v["saiu"] else ""), "nota")
+                                                    tr(" lendário") if v["lendario"] else ""))
+                texto.insert("end", "      %s%s\n" % (origem, tr(", voltou para o mar") if v["saiu"] else ""), "nota")
             texto.insert("end", "\n")
         texto.tag_configure("titulo", foreground="#ffe2a8", font=(self.familia, 10, "bold"))
         texto.tag_configure("nota", foreground="#7f9bb8")
@@ -3691,8 +3728,8 @@ class Janela:
     @staticmethod
     def quando_texto(quando):
         if isinstance(quando, str):
-            return "todo dia às " + quando
-        return "a cada %d h" % (quando // 60) if quando % 60 == 0 else "a cada %d min" % quando
+            return tr("todo dia às %s") % quando
+        return tr("a cada %d h") % (quando // 60) if quando % 60 == 0 else tr("a cada %d min") % quando
 
     def alternar_lembrete(self, i):
         lista = [list(x) for x in self.aq.config["lembretes"]]
@@ -3701,13 +3738,13 @@ class Janela:
 
     def novo_lembrete(self):
         from tkinter import messagebox
-        texto = self.perguntar("Novo lembrete", "O que o peixe deve lembrar?")[:40]
+        texto = self.perguntar(tr("Novo lembrete"), tr("O que o peixe deve lembrar?"))[:40]
         if not texto:
             return
-        q = self.perguntar("Novo lembrete", "Quando? Digite os minutos (ex.: 90)\nou um horário de todo dia (ex.: 14:30).")
+        q = self.perguntar(tr("Novo lembrete"), tr("Quando? Digite os minutos (ex.: 90)\nou um horário de todo dia (ex.: 14:30)."))
         quando = int(q) if q.isdigit() and 5 <= int(q) <= 1440 else ler_horario(q) if ":" in q or "h" in q else None
         if not quando:
-            return messagebox.showwarning("Novo lembrete", "Não entendi o horário.", parent=self.raiz)
+            return messagebox.showwarning(tr("Novo lembrete"), tr("Não entendi o horário."), parent=self.raiz)
         self.mudar("lembretes", (self.aq.config["lembretes"] + [[texto, quando, True]])[:12])
 
     def apagar_lembrete(self, i):
@@ -3719,31 +3756,29 @@ class Janela:
         p, t = self.foco, self.ui
         y0, col = self.py / t.ch, self.pcol
         dias = int((time.time() - p.nasceu) // 86400)
-        idade = "%d dia%s" % (dias, "" if dias == 1 else "s")
-        nome = "" if p.especie == "comum" else ESPECIES[p.especie][0].lower() + " "
-        titulo = "%s, %s%s%s, %s" % (p.nome, nome, FASES[p.fase][1], " lendário" if p.lendario else "",
-                                      JEITOS[p.jeito])
+        idade = (tr("%d dia") if dias == 1 else tr("%d dias")) % dias
+        titulo = descrever(p, jeito=True, comum=False)
         if p.pais and len(titulo + p.pais + idade) + 11 < col:
-            titulo += ", de " + p.pais
+            titulo += tr(", de %s") % p.pais
         t.txt(1.5, y0 + .75, titulo, cor(p.matiz, .9, .7))
         t.txt(col - 2 - len(idade), y0 + .75, idade, "#7f9bb8")
-        t.txt(1.5, y0 + 1.95, "comida " + barra(p.saciedade), cor(.1, .85, .68))
-        t.txt(20.5, y0 + 1.95, "humor " + barra(p.humor), cor(.9, .85, .68))
-        t.txt(1.5, y0 + 3.15, "cresce " + barra(p.progresso(), int(col) - 11), cor(.35, .7, .62))
-        t.txt(1.5, y0 + 4.35, "água   " + barra(100 - self.aq.sujeira), cor(.53, .8, .66))
-        t.txt(20.5, y0 + 4.35, "moedas %d" % self.aq.moedas, cor(.13, .9, .65))
+        t.txt(1.5, y0 + 1.95, tr("comida ") + barra(p.saciedade), cor(.1, .85, .68))
+        t.txt(20.5, y0 + 1.95, tr("humor ") + barra(p.humor), cor(.9, .85, .68))
+        t.txt(1.5, y0 + 3.15, tr("cresce ") + barra(p.progresso(), int(col) - 11), cor(.35, .7, .62))
+        t.txt(1.5, y0 + 4.35, tr("água   ") + barra(100 - self.aq.sujeira), cor(.53, .8, .66))
+        t.txt(20.5, y0 + 4.35, tr("moedas %d") % self.aq.moedas, cor(.13, .9, .65))
         if self.aq.config["cidade"]:
             c, nome = self.aq.clima.atual(), self.aq.config["cidade"]["nome"]
-            linha = "%s %d°C, umidade %d%%, vento %d km/h" % ((nome,) + c) if c else nome + ": buscando o clima..."
+            linha = tr("%s %d°C, umidade %d%%, vento %d km/h") % ((nome,) + c) if c else nome + tr(": buscando o clima...")
             if len(linha) > col - 3:
-                linha = linha.replace("umidade", "um.").replace(" km/h", "")[:int(col) - 3]
+                linha = linha.replace(tr("umidade"), tr("um.")).replace(" km/h", "")[:int(col) - 3]
             t.txt(1.5, y0 + 5.55, linha, "#a9c8e2")
         if self.aq.cpu is not None:
-            t.txt(1.5, y0 + 1.2 * self.plinhas - .45, "cpu %d%%   memória %d%%"
+            t.txt(1.5, y0 + 1.2 * self.plinhas - .45, tr("cpu %d%%   memória %d%%")
                   % (self.aq.cpu * 100, (self.aq.mem or 0) * 100), cor(.45 - .42 * self.aq.calor, .7, .66))
         if not self.aq.salvou:
-            t.txt(1.5, y0 + 1.2 * self.plinhas + 1.1, "! nao consegui gravar o save", "#ff6b6b")
-        for x, nome in self.BOTOES:
+            t.txt(1.5, y0 + 1.2 * self.plinhas + 1.1, tr("! não consegui gravar o save"), "#ff6b6b")
+        for x, nome, _ in self.BOTOES:
             t.txt(x, (self.h - self.barra * .55) / t.ch, nome, "#ffe2a8")
 
     def sair(self):
@@ -3797,7 +3832,7 @@ class Grade:
 
 def rodar_terminal():
     if not (sys.stdout and sys.stdout.isatty()):
-        sys.exit("Abra pelo terminal: python aquario.pyw --terminal")
+        sys.exit(tr("Abra pelo terminal: python aquario.pyw --terminal"))
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if WINDOWS:
         import msvcrt
@@ -3867,11 +3902,11 @@ def rodar_terminal():
             g.limpar()
             aq.desenhar(g)
             sys.stdout.write(
-                g.ansi() + "\x1b[0m %s, %s  comida %s  humor %s  $%d\x1b[K\r\n"
+                g.ansi() + tr("\x1b[0m %s, %s  comida %s  humor %s  $%d\x1b[K\r\n")
                 % (p.nome, FASES[p.fase][1], barra(p.saciedade, 6), barra(p.humor, 6), aq.moedas)
-                + " a alimentar  c carinho  l limpar  p podar\x1b[K\r\n"
-                  " f foco 25 min  n novo peixe ($30)  i isca ($10)  g garrafa  k camarão ($5)\x1b[K\r\n"
-                  " +/- tamanho  tab troca peixe  r relógio  q sair\x1b[K")
+                + tr(" a alimentar  c carinho  l limpar  p podar\x1b[K\r\n"
+                     " f foco 25 min  n novo peixe ($30)  i isca ($10)  g garrafa  k camarão ($5)\x1b[K\r\n"
+                     " +/- tamanho  tab troca peixe  r relógio  q sair\x1b[K"))
             sys.stdout.flush()
             time.sleep(max(.002, 1 / FPS - (time.perf_counter() - ini)))
     except KeyboardInterrupt:
@@ -3882,6 +3917,230 @@ def rodar_terminal():
         if antigo:
             termios.tcsetattr(sys.stdin, termios.TCSADRAIN, antigo)
         aq.salvar()
+
+
+
+# ----------------------------------------------------------------- ingles
+USO_EN = """
+ASCII Aquarium - a desktop pet made of characters.
+Only needs Python's standard library (3.8 or newer).
+
+  Double-click aquario.pyw             sits in a corner of the screen, no window
+  python aquario.pyw --terminal        runs inside the terminal
+  python aquario.pyw alimentar         drops food into the open aquarium
+  python aquario.pyw status            shows how the fish are doing
+  python aquario.pyw atualizar         downloads the newest version from GitHub
+
+The save file lives in  <your user folder>/.aquario-ascii/save.json
+"""
+
+EN.update({
+    # nomes de peixes
+    "Bolha": "Bubble", "Escama": "Scale", "Netuno": "Neptune", "Marola": "Ripple", "Pipoca": "Popcorn",
+    "Anzol": "Hook", "Maré": "Tide", "Faísca": "Spark", "Lua": "Moon",
+    # fases e jeitos
+    "alevino": "fry", "filhote": "baby", "jovem": "young", "adulto": "adult", "grande": "big", "gigante": "giant",
+    "curioso": "curious", "tímido": "shy", "guloso": "greedy", "brincalhão": "playful", "preguiçoso": "lazy",
+    # especies
+    "Peixinho": "Little fish", "clássico": "classic", "Peixe-palhaço": "Clownfish", "mora no coral": "lives in the coral",
+    "Cascudo": "Pleco", "ajuda a limpar": "helps clean", "Baiacu": "Pufferfish", "infla no susto": "puffs up when scared",
+    "Cavalo-marinho": "Seahorse", "flutua em pé": "floats upright", "Água-viva": "Jellyfish",
+    "brilha à noite": "glows at night", "Peixe-espada": "Swordfish", "o mais rápido": "the fastest",
+    # visitantes
+    "Polvo": "Octopus", "Tubarão": "Shark", "Baleia": "Whale", "Golfinho": "Dolphin", "Patos": "Ducks", "Navio": "Ship",
+    "Tartaruga": "Turtle", "Arraia": "Stingray", "Lula": "Squid", "Sardinhas": "Sardines", "Mergulhador": "Diver",
+    "Garrafa com mensagem": "Message in a bottle", "Peixe-lanterna": "Anglerfish", "Submarino": "Submarine",
+    "Monstro do lago": "Lake monster", "OVNI": "UFO", "Trenó": "Sleigh", "Barco fantasma": "Ghost ship",
+    "só à noite": "only at night", "só em dezembro": "only in December", "só em outubro": "only in October",
+    "muito raro": "very rare", "raro": "rare",
+    # recados da garrafa
+    "beba água!": "drink some water!", "alongue as costas": "stretch your back", "hoje vai dar certo": "today will go well",
+    "salve seu trabalho": "save your work", "um abraço do mar": "a hug from the sea", "faça um backup": "make a backup",
+    "olhe para longe um pouco": "look far away for a bit",
+    # temas, enfeites, brinquedos, ambiente
+    "Recife": "Reef", "Abismo": "Abyss", "Fósforo verde": "Green phosphor", "Natal": "Christmas",
+    "Coral": "Coral", "Âncora": "Anchor", "Baú do tesouro": "Treasure chest", "Castelo": "Castle",
+    "Bolinha": "Ball", "Anel de mergulho": "Diving ring",
+    "Água salgada": "Salt water", "Água doce": "Fresh water", "Areia": "Sand", "Cascalho": "Gravel", "Pedras": "Stones",
+    "Sem algas": "No plants", "Poucas": "Few", "Médias": "Some", "Muitas": "Many",
+    "Fitas": "Ribbons", "Arbustos": "Bushes", "Folhas": "Leaves",
+    "Raios de luz": "Light rays", "Partículas na água": "Particles in the water", "Bolhas": "Bubbles",
+    "Brilho nos peixes": "Fish glow", "Luz do dia e da noite": "Day and night light",
+    "Chuva quando chove na cidade": "Rain when it rains in your city", "Enfeites de datas especiais": "Holiday decorations",
+    "Cliques fazem ondas": "Clicks make ripples", "Acompanhar seu ritmo de uso": "Follow your activity",
+    "CPU e memória": "CPU and memory", "Avisar se a internet cair": "Warn if the internet goes down",
+    "Dançar com o som do PC": "Dance to the PC's sound",
+    "Beber água": "Drink water", "Alongar e levantar": "Stand up and stretch", "Postura!": "Posture!",
+    "Olhar para longe por 20 s": "Look far away for 20 s",
+    # conquistas
+    "Primeira refeição": "First meal", "um peixe comeu": "a fish ate", "Banquete": "Feast",
+    "200 flocos comidos": "200 flakes eaten", "Amigo dos peixes": "Fish friend", "50 carinhos": "50 pets",
+    "Já é gente grande": "All grown up", "um peixe adulto": "an adult fish", "Colosso": "Colossus",
+    "um peixe gigante": "a giant fish", "Casa cheia": "Full house", "6 peixes juntos": "6 fish together",
+    "Cabeça no lugar": "In the zone", "1 sessão de foco": "1 focus session", "Maratona": "Marathon",
+    "20 sessões de foco": "20 focus sessions", "Água cristalina": "Crystal clear", "5 limpezas": "5 cleanings",
+    "Jardineiro": "Gardener", "5 podas": "5 trims", "Decorador": "Decorator", "todos os enfeites": "every decoration",
+    "Família": "Family", "nasceu um filhote": "a baby was born", "Colecionador": "Collector",
+    "4 espécies juntas": "4 species together", "Vigia do mar": "Sea watcher", "viu 6 visitantes": "saw 6 visitors",
+    "Conhece o oceano": "Ocean expert", "viu 14 visitantes": "saw 14 visitors", "Correio marítimo": "Sea mail",
+    "abriu uma garrafa": "opened a bottle", "Lenda viva": "Living legend", "nasceu um peixe lendário": "a legendary fish was born",
+    "Lanche da madrugada": "Midnight snack", "alimentou entre 0h e 4h": "fed between midnight and 4 am",
+    "Acrobata": "Acrobat", "10 passagens pelo anel": "10 swims through the ring", "Chef do mar": "Sea chef",
+    "5 camarões servidos": "5 shrimp served", "Tá com você!": "Tag, you're it!",
+    "peixes brincaram de pega-pega": "fish played tag", "Amizade": "Friendship",
+    "recebeu um peixe de presente": "got a fish as a gift", "Fotógrafo": "Photographer",
+    "tirou uma foto do aquário": "took a photo of the aquarium", "Dinastia": "Dynasty",
+    "um peixe da 3ª geração": "a 3rd generation fish", "Não estamos sós": "We are not alone", "viu o OVNI": "saw the UFO",
+    "Que susto!": "What a scare!", "sobreviveu ao tubarão": "survived the shark",
+    # avisos e efeitos
+    "+%d moedas": "+%d coins", "Faltam %d moedas": "You need %d more coins",
+    "Código inválido. Confira se copiou tudo.": "Invalid code. Check that you copied all of it.",
+    "O aquário está cheio.": "The aquarium is full.", "%s chegou de presente!": "%s arrived as a gift!",
+    "%s voltou para o mar": "%s went back to the sea", "Algo se aproxima...": "Something is coming...",
+    "%s e %s": "%s and %s", "%s botaram um ovo!": "%s laid an egg!", "Nasceu %s%s!": "%s%s was born!",
+    ", um peixe lendário": ", a legendary fish", "Foco concluído! Hora da pausa": "Focus done! Time for a break",
+    "Fim da pausa": "Break is over", "foco": "focus", "pausa": "break", "Conquista: ": "Achievement: ",
+    "Clima de %s, %s": "Weather for %s, %s", "Clima de ": "Weather for ",
+    "Não achei a cidade (há internet?)": "City not found (is the internet on?)",
+    "A internet voltou!": "The internet is back!", "A internet caiu": "The internet is down",
+    "pega-pega!": "tag!", "Mensagem: ": "Message: ", "%s cresceu!": "%s grew!", "[sem internet]": "[no internet]",
+    "uhul!": "wheee!", "yum!": "yum!", "nhac": "nom", "*nham*": "*nom*",
+    # atualizacao e erros
+    "o arquivo baixado não é do Aquário ASCII": "the downloaded file is not ASCII Aquarium",
+    "não reconheci o arquivo do GitHub": "couldn't recognize the file from GitHub",
+    "não achei o .exe no GitHub": "couldn't find the .exe on GitHub",
+    "o arquivo baixado não é um programa válido": "the downloaded file is not a valid program",
+    "não consegui ler a tela": "couldn't read the screen", "sem conexão com o GitHub (%s)": "no connection to GitHub (%s)",
+    # menu
+    "Aquário ASCII": "ASCII Aquarium", "Mostrar o aquário": "Show the aquarium", "Alimentar": "Feed",
+    "Fazer carinho": "Pet", "Dar um camarão": "Give a shrimp", "Abrir a garrafa!": "Open the bottle!",
+    "Limpar a água (%d%% suja)": "Clean the water (%d%% dirty)", "Podar as algas (%d%% altas)": "Trim the plants (%d%% overgrown)",
+    "Instalar a versão %s": "Install version %s", "Peixes": "Fish", "Ovo: nasce em %d min": "Egg: hatches in %d min",
+    "Renomear %s...": "Rename %s...", "Aumentar %s": "Make %s bigger", "Diminuir %s": "Make %s smaller",
+    "Soltar %s no mar...": "Release %s into the sea...", "Enviar %s a um amigo...": "Send %s to a friend...",
+    "Receber peixe de um amigo...": "Receive a fish from a friend...", "Nadar em cardume": "Swim in schools",
+    "Loja   $%d": "Shop   $%d", "Peixe novo (%d de %d)": "New fish (%d of %d)", "Formar casal": "Pair up",
+    "Isca para visitantes": "Bait for visitors", "Brinquedos": "Toys", "Enfeites": "Decorations", "Temas": "Themes",
+    ", já é seu": ", already yours", "Aquário": "Aquarium", "Tema": "Theme", "Mais temas na Loja": "More themes in the Shop",
+    "Enfeites e brinquedos": "Decorations and toys", "Mover %s com o mouse": "Move the %s with the mouse",
+    "Compre na Loja": "Buy them in the Shop", "Chão": "Floor", "Algas": "Plants", "Efeitos": "Effects",
+    "Fundo transparente": "Transparent background", "Relógio e clima": "Clock and weather", "Mostrar relógio": "Show clock",
+    "Mover com o mouse (clique para soltar)": "Move with the mouse (click to drop)", "Posições prontas": "Preset positions",
+    "Em cima": "Top", "No meio": "Middle", "Embaixo": "Bottom", "à esquerda": "left", "no centro": "center",
+    "à direita": "right", "Cidade do clima: %s...": "Weather city: %s...", "escolher": "choose",
+    "Desligar o clima": "Turn weather off", "Foco": "Focus", "Cancelar %s": "Cancel %s",
+    "Focar %d min (ganha $%d)": "Focus %d min (earn $%d)", "Coleção": "Collection",
+    "Espécies   %d de %d": "Species   %d of %d", "Visitantes   %d de %d": "Visitors   %d of %d",
+    "Conquistas   %d de %d": "Achievements   %d of %d", "???: conquista secreta": "???: secret achievement",
+    "Árvore da família...": "Family tree...", "Tirar uma foto": "Take a photo", "Gravar um GIF de 3 s": "Record a 3 s GIF",
+    "Ajustes": "Settings", "Janela": "Window", "Sempre por cima das janelas": "Always on top of windows",
+    "Só na área de trabalho": "Desktop only", "Travar posição e tamanho": "Lock position and size",
+    "Canto da tela": "Screen corner", "Superior esquerdo": "Top left", "Superior direito": "Top right",
+    "Inferior esquerdo": "Bottom left", "Inferior direito": "Bottom right", "Voltar ao tamanho padrão": "Reset size",
+    "Iniciar com o Windows": "Start with Windows", "Esconder (volta pelo ícone perto do relógio)":
+        "Hide (bring it back from the icon by the clock)",
+    "Zoom do desenho": "Drawing zoom", "Pequeno": "Small", "Médio": "Medium", "Grande": "Large", "Enorme": "Huge",
+    "Fluidez": "Smoothness", "Suave, 60 fps": "Smooth, 60 fps", "Econômica, 30 fps": "Economy, 30 fps",
+    " (PC ocupado, usando 30)": " (PC busy, using 30)", "Lembretes": "Reminders", "Novo lembrete...": "New reminder...",
+    "Apagar": "Delete", "Comida automática": "Automatic feeding", "Outro horário...": "Another time...",
+    "Reações ao PC": "PC reactions", "Atalhos de teclado": "Keyboard shortcuts", "Ligados": "On",
+    "Ctrl+Alt+A  alimentar": "Ctrl+Alt+A  feed", "Ctrl+Alt+H  esconder e mostrar": "Ctrl+Alt+H  hide and show",
+    "Ctrl+Alt+M  abrir o menu": "Ctrl+Alt+M  open the menu", "  (em uso por outro programa)": "  (used by another program)",
+    "Atualização": "Updates", "Procurando...": "Searching...", "Procurar agora": "Check now",
+    "Procurar sozinho uma vez por dia": "Check automatically once a day",
+    "Voltar para a versão anterior...": "Go back to the previous version...", "Salvar e sair": "Save and quit",
+    # caixas de dialogo
+    "Soltar no mar": "Release into the sea", "Soltar %s no mar? Não dá para desfazer.": "Release %s into the sea? This can't be undone.",
+    "Clima": "Weather", "Cidade (ex.: Curitiba, PR).\nO nome é enviado ao Open-Meteo para buscar o clima.":
+        "City (e.g. Lisbon, PT).\nThe name is sent to Open-Meteo to look up the weather.",
+    "Ocupado, tente de novo": "Busy, try again", "Horário (ex.: 15:30):": "Time (e.g. 15:30):",
+    "Horário inválido": "Invalid time", "Renomear": "Rename", "Novo nome:": "New name:",
+    "Não consegui alterar: %s": "Couldn't change it: %s", "Versão %s disponível": "Version %s available",
+    ", veja no menu": ", see the menu", "Você já está na versão mais nova (%s).": "You already have the newest version (%s).",
+    "Não consegui procurar: %s.": "Couldn't check: %s.", "Versão %s disponível (você tem a %s).": "Version %s available (you have %s).",
+    "Novidade: ": "What's new: ",
+    "Instalar agora? O aquário fecha e abre de novo, e seus peixes continuam.":
+        "Install now? The aquarium will close and reopen, and your fish will stay.",
+    "Baixando a versão %s...": "Downloading version %s...", "Não consegui instalar: %s": "Couldn't install: %s",
+    "Versão anterior": "Previous version",
+    "Voltar para a versão que estava antes da última atualização? O aquário fecha e abre de novo.":
+        "Go back to the version before the last update? The aquarium will close and reopen.",
+    "Não consegui voltar: %s": "Couldn't go back: %s", "Foto salva em Imagens": "Photo saved to Pictures",
+    "Não consegui tirar a foto": "Couldn't take the photo", "Gravando 3 segundos...": "Recording 3 seconds...",
+    "Não consegui gravar": "Couldn't record", "Montando o GIF...": "Building the GIF...",
+    "GIF salvo em Imagens": "GIF saved to Pictures", "Enviar peixe": "Send a fish",
+    "O código de %s foi copiado. Mande para seu amigo colar em Peixes > Receber peixe de um amigo.\n\nQuem recebe ganha uma cópia, como alevino. %s continua com você.\n\n%s":
+        "%s's code was copied. Send it to a friend to paste in Fish > Receive a fish from a friend.\n\nThey get a copy as a fry. %s stays with you.\n\n%s",
+    "Receber peixe": "Receive a fish", "Cole o código que seu amigo mandou:": "Paste the code your friend sent:",
+    "Árvore da família": "Family tree", "Geração %d": "Generation %d", " e ": " and ", "o primeiro": "the first one",
+    "veio da loja": "came from the shop", "presente de um amigo": "a gift from a friend", "filho de %s": "child of %s",
+    "nasceu de um ovo": "hatched from an egg", " lendário": " legendary", ", voltou para o mar": ", went back to the sea",
+    "todo dia às %s": "every day at %s", "a cada %d h": "every %d h", "a cada %d min": "every %d min",
+    "Novo lembrete": "New reminder", "O que o peixe deve lembrar?": "What should the fish remind you of?",
+    "Quando? Digite os minutos (ex.: 90)\nou um horário de todo dia (ex.: 14:30).":
+        "When? Type the minutes (e.g. 90)\nor a time of day (e.g. 14:30).",
+    "Não entendi o horário.": "I didn't understand the time.",
+    # painel
+    "%d dia": "%d day", "%d dias": "%d days", ", de %s": ", child of %s", "comida ": "food   ", "humor ": "mood  ",
+    "cresce ": "grows  ", "água   ": "water  ", "moedas %d": "coins %d",
+    "%s %d°C, umidade %d%%, vento %d km/h": "%s %d°C, humidity %d%%, wind %d km/h", "umidade": "humidity", "um.": "hum.",
+    ": buscando o clima...": ": getting the weather...", "cpu %d%%   memória %d%%": "cpu %d%%   memory %d%%",
+    "! não consegui gravar o save": "! couldn't write the save file",
+    "[alimentar]": "[feed]", "[carinho]": "[pet]",
+    # terminal e linha de comando
+    "Abra pelo terminal: python aquario.pyw --terminal": "Open it from a terminal: python aquario.pyw --terminal",
+    "\x1b[0m %s, %s  comida %s  humor %s  $%d\x1b[K\r\n": "\x1b[0m %s, %s  food %s  mood %s  $%d\x1b[K\r\n",
+    " a alimentar  c carinho  l limpar  p podar\x1b[K\r\n f foco 25 min  n novo peixe ($30)  i isca ($10)  g garrafa  k camarão ($5)\x1b[K\r\n +/- tamanho  tab troca peixe  r relógio  q sair\x1b[K":
+        " a feed  c pet  l clean  p trim\x1b[K\r\n f focus 25 min  n new fish ($30)  i bait ($10)  g bottle  k shrimp ($5)\x1b[K\r\n +/- size  tab next fish  r clock  q quit\x1b[K",
+    "Nenhum aquário salvo ainda.": "No saved aquarium yet.", "%-14s %-8s comida %s  humor %s": "%-14s %-8s food %s  mood %s",
+    "Feche o aquário antes de atualizar pelo terminal.": "Close the aquarium before updating from the terminal.",
+    "Procurando no GitHub...": "Checking GitHub...", "Instalar? [s/N] ": "Install? [y/N] ",
+    "Pronto! Abra o aquário de novo.": "Done! Open the aquarium again.", "O aquário não está aberto.": "The aquarium isn't open.",
+    "Comida a caminho!": "Food on the way!", "O aquário já está aberto.": "The aquarium is already open.",
+})
+
+
+def descrever(p, jeito=False, comum=True):
+    """'Bolha, peixe-palhaço adulto, curioso' / 'Bubble, curious adult clownfish'."""
+    mostra = comum or p.especie != "comum"
+    especie = ESPECIES[p.especie][0].lower()
+    if IDIOMA == "en":
+        texto = "%s, %s%s%s" % (p.nome, JEITOS[p.jeito] + " " if jeito else "", FASES[p.fase][1],
+                                " " + especie if mostra else "")
+        return texto + (", legendary" if p.lendario else "")
+    texto = "%s, %s%s%s" % (p.nome, especie + " " if mostra else "", FASES[p.fase][1], " lendário" if p.lendario else "")
+    return texto + (", " + JEITOS[p.jeito] if jeito else "")
+
+
+def aplicar_idioma(idioma):
+    """Escolhe o idioma e traduz os catalogos. Chamado uma vez, ao abrir."""
+    global IDIOMA
+    IDIOMA = idioma if idioma in ("pt", "en") else "pt"
+    if IDIOMA == "en" and not getattr(aplicar_idioma, "feito", False):
+        aplicar_idioma.feito = True
+        for tabela in (EFEITOS, AGUAS, CHAOS, TIPOS_ALGA, JEITOS):
+            for k in tabela:
+                tabela[k] = tr(tabela[k])
+        for tabela in (DENSIDADES, BRINQUEDOS, REACOES, TEMAS, ENFEITES, VISITANTES):
+            for k, v in tabela.items():
+                tabela[k] = (tr(v[0]),) + tuple(v[1:])
+        for k, v in ESPECIES.items():
+            ESPECIES[k] = (tr(v[0]),) + tuple(v[1:5]) + (tr(v[5]),)
+        for k, v in CONQUISTAS.items():
+            CONQUISTAS[k] = (tr(v[0]), tr(v[1])) + tuple(v[2:])
+        FASES[:] = [(x, tr(n)) for x, n in FASES]
+        NOMES[:] = [tr(n) for n in NOMES]
+        RECADOS[:] = [tr(n) for n in RECADOS]
+        for i, l in enumerate(LEMBRETES_PRONTOS):
+            LEMBRETES_PRONTOS[i] = [tr(l[0])] + l[1:]
+        global MASTIGAR
+        MASTIGAR = tuple(tr(m) for m in MASTIGAR)
+    x, botoes = 2.5, []
+    for texto, acao in ((tr("[alimentar]"), "alimentar"), (tr("[carinho]"), "carinho"),
+                        ("[-]", "-"), ("[+]", "+"), ("[menu]", "menu")):
+        botoes.append((x, texto, acao))
+        x += len(texto) + 2
+    Janela.BOTOES = botoes
 
 
 # ----------------------------------------------------------------- comandos
@@ -3897,9 +4156,9 @@ def ler_pedido():
 def status():
     d = carregar()
     if not d:
-        return print("Nenhum aquário salvo ainda.")
+        return print(tr("Nenhum aquário salvo ainda."))
     for p in map(Peixe, d["peixes"]):
-        print("%-14s %-8s comida %s  humor %s" % (p.nome, FASES[p.fase][1],
+        print(tr("%-14s %-8s comida %s  humor %s") % (p.nome, FASES[p.fase][1],
                                                   barra(p.saciedade), barra(p.humor)))
 
 
@@ -3915,22 +4174,24 @@ def anotar_erro():
 
 def atualizar_pelo_terminal():
     if travar() is None:
-        return print("Feche o aquário antes de atualizar pelo terminal.")
+        return print(tr("Feche o aquário antes de atualizar pelo terminal."))
     at = Atualizador()
-    print("Procurando no GitHub...")
+    print(tr("Procurando no GitHub..."))
     at._procurar()
     r = at.resposta
     if r[0] == "em_dia":
-        return print("Você já está na versão mais nova (%s)." % VERSAO)
+        return print(tr("Você já está na versão mais nova (%s).") % VERSAO)
     if r[0] == "erro":
-        return print("Não consegui procurar: %s." % r[1])
-    print("Versão %s disponível (você tem a %s). %s" % (nome_versao(r[1]), VERSAO, r[3]))
-    if input("Instalar? [s/N] ").strip().lower().startswith("s"):
+        return print(tr("Não consegui procurar: %s.") % r[1])
+    print(tr("Versão %s disponível (você tem a %s).") % (nome_versao(r[1]), VERSAO), r[3])
+    if input(tr("Instalar? [s/N] ")).strip().lower()[:1] in ("s", "y"):
         instalar_codigo(r[2], programa())
-        print("Pronto! Abra o aquário de novo.")
+        print(tr("Pronto! Abra o aquário de novo."))
 
 
 def main():
+    cfg = carregar().get("config") or {}
+    aplicar_idioma(cfg.get("idioma") if cfg.get("idioma") in ("pt", "en") else idioma_do_sistema())
     arg = sys.argv[1] if len(sys.argv) > 1 else ""
     if arg == "status":
         return status()
@@ -3943,7 +4204,7 @@ def main():
     if arg == "--icone" and len(sys.argv) > 2:     # usado para montar o .exe
         return Path(sys.argv[2]).write_bytes(icone_ico())
     if arg not in ("", "--terminal", "alimentar"):
-        return print(__doc__)
+        return print(__doc__ if IDIOMA == "pt" else USO_EN)
     trava = travar()
     for _ in range(40 if reaberto else 0):    # espera a versao antiga terminar de fechar
         if trava:
@@ -3952,12 +4213,12 @@ def main():
         trava = travar()
     if arg == "alimentar":
         if trava:
-            return print("O aquário não está aberto.")
+            return print(tr("O aquário não está aberto."))
         (PASTA / "alimentar").touch()
-        return print("Comida a caminho!")
+        return print(tr("Comida a caminho!"))
     if not trava:
         if sys.stdout:
-            print("O aquário já está aberto.")
+            print(tr("O aquário já está aberto."))
         return
     if arg == "--terminal":
         rodar_terminal()
