@@ -204,6 +204,25 @@ class Vida(Base):
         self.a.salvar()
         self.assertEqual([p.especie for p in aq.Aquario().peixes], list(aq.ESPECIES))
 
+    def test_boca_mastiga(self):
+        p = aq.Peixe({"xp": 300, "saciedade": 50})
+        self.a.peixes, p.x, p.y = [p], 20, 8
+        self.a.comida = [{"x": 21, "y": 8, "f": 0, "vida": 40, "c": "o", "h": .1}]
+        self.a._comer(p, p.meio())
+        self.assertGreater(p.mastiga, 0)
+        self.assertTrue(any(e[2] in aq.MASTIGAR for e in self.a.efeitos))
+        class Tela:
+            def __init__(s): s.ch = []
+            def car(s, x, y, ch, *a): s.ch.append(ch)
+        vistos = set()
+        for _ in range(10):
+            t = Tela()
+            self.a._desenhar_peixe(t, p, 1)
+            vistos.add(t.ch[-1])
+            p.mastiga -= .11
+        self.assertEqual(len(vistos), 2, vistos)
+        self.assertIn("=", vistos)
+
     def test_baiacu_infla_e_cascudo_fica_no_fundo(self):
         self.a.peixes = [aq.Peixe({"especie": "baiacu"}), aq.Peixe({"especie": "cascudo"})]
         self.a.carinho(self.a.peixes[0])

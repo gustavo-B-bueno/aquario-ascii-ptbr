@@ -387,6 +387,7 @@ CONQUISTAS = {
     "susto": ("Que susto!", "sobreviveu ao tubarão", True, lambda a: "tubarao" in a.vistos)}
 
 PRECO_CASAL, PRECO_ISCA = 20, 10
+MASTIGAR = ("*chomp*", "*crunch*", "*munch*", "gulp", "nhac", "*nham*")
 MOEDAS_INICIAIS = 50
 DIAS_ATE_SUJAR, DIAS_ATE_CRESCER_ALGA = 3, 4
 HORAS_CHOCAR, HORAS_ENTRE_OVOS = 1, 12
@@ -402,6 +403,7 @@ class Peixe:
         e = d.get("especie")
         self.especie = e if isinstance(e, str) and e in ESPECIES else "comum"
         self.inflado, self.quadro = 0.0, 0
+        self.mastiga, self.ult_som = 0.0, -9.0  # segundos de mastigacao; ultimo "chomp" escrito
         self.xp = _numero(d.get("xp"), 0, 0, 1e6)
         self.saciedade = _numero(d.get("saciedade"), 45, 0, 100)
         self.humor = _numero(d.get("humor"), 70, 0, 100)
@@ -661,8 +663,8 @@ class Aquario:
         for _ in range(min(n, 40 - len(self.comida))):
             self.comida.append({"x": limitar(x + random.uniform(-2.5, 2.5), 1, LARGURA - 1),
                                 "y": random.uniform(.6, 1.8), "f": random.random() * 6,
-                                "vida": 40.0, "c": random.choice("*+.%"),
-                                "h": random.uniform(.04, .14)})
+                                "vida": 40.0, "c": random.choice("o°.o:"),
+                                "h": random.uniform(.08, .13)})
 
     def carinho(self, p=None):
         p = p or min(self.peixes, key=lambda q: q.humor)
@@ -1068,6 +1070,7 @@ class Aquario:
         esp = p.especie
         p.quadro = int(self.t * (1.6 if esp == "medusa" else 4) + p.matiz * 5) % 2
         p.inflado = max(0.0, p.inflado - dt)
+        p.mastiga = max(0.0, p.mastiga - dt)
         meio = p.meio(self.terminal)
         com_fome = p.saciedade < 96
         presa = min(self.comida, key=lambda c: (c["x"] - p.x) ** 2 + 4 * (c["y"] - p.y) ** 2,
@@ -1168,7 +1171,14 @@ class Aquario:
                 p.humor = min(100, p.humor + 3)
                 p.xp += XP_POR_FLOCO
                 self.contas["flocos"] += 1
-                self.efeito(c["x"], c["y"] - .5, "+", .33, 0, -1.4, .9)
+                p.mastiga = .9
+                boca = p.x + math.copysign(p.meio(self.terminal), c["x"] - p.x)   # a comida esta do lado da boca
+                if self.t - p.ult_som > 1.1:          # um recado por vez, para nao poluir
+                    p.ult_som = self.t
+                    self.efeito(boca, p.y - p.alto(self.terminal) - .6,
+                                random.choice(MASTIGAR), .13, p.lado * .3, -.8, 1.3)
+                for _ in range(random.randint(1, 2)):
+                    self.bolhas.append([boca + random.uniform(-.5, .5), p.y - .4, random.random() * 6, .2])
                 if p.fase > antes:
                     self.efeito(p.x, p.y - 1.8, p.nome + " cresceu!", .15, 0, -.8, 3.0)
                     self.festa(p.x, p.y)
@@ -1220,7 +1230,7 @@ class Aquario:
             for i, ch in enumerate("(°)"):
                 r.car(x + (i - 1) * .8, CHAO - .45, ch, cor(self.ovo["matiz"], .6, .78 * luz), 1.1, True)
         for c in self.comida:
-            r.car(c["x"], c["y"], c["c"], cor(c["h"], .9, .62 * min(1, c["vida"] / 4)))
+            r.car(c["x"], c["y"], c["c"], cor(c["h"], .95, .62 * min(1, c["vida"] / 4)), 1.15, True)
         for b in self.bolhas:
             r.car(b[0], b[1], "." if b[3] < .5 else "o" if b[3] < .85 else "O",
                   cor(.53, .8, .72 * luz), .8)
@@ -1355,6 +1365,15 @@ class Aquario:
         sentido = -1 if virado else 1
         amp = 0 if self.terminal or alt > 1 else .2 * p.tam
         matiz, faixa = (p.matiz + self.t * .12, .6) if p.lendario else (p.matiz, .13)
+        # boca: o primeiro > < ou ) depois do olho; ao mastigar ela abre e fecha
+        boca = None
+        if p.mastiga > 0 and not medusa and int(p.mastiga * 9) % 2 == 0:
+            for j, linha in enumerate(arte):
+                k = linha.find("°")
+                if k >= 0:
+                    i = next((i for i in range(k + 1, len(linha)) if linha[i] in "<>)"), None)
+                    boca = (j, i) if i is not None else None
+                    break
         if medusa and self.noite:
             luz = 1.05 + .15 * math.sin(self.t * 2)     # brilha no escuro
         for j, linha in enumerate(arte):
@@ -1364,6 +1383,8 @@ class Aquario:
                 rabo = 1 - i / (n - 1) if alt == 1 else j / alt
                 onda = math.sin(p.fase_nado * 1.6 + rabo * 3.2) * amp * (.15 + rabo)
                 balanco = math.sin(self.t * 2.2 + j) * .12 * j if alt > 2 and not p.inflado else 0
+                if (j, i) == boca:
+                    ch = "="
                 if ch == "°":
                     ch, c = olho, cor(.55, .4, .97)
                 elif p.especie == "palhaco" and ch == "|":
