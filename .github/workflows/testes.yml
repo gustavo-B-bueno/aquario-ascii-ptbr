@@ -17,3 +17,18 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m unittest -v
+
+  janela-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Abre o aquário de verdade por alguns segundos
+        run: python teste_janela.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: teste-janela
+          path: saida/

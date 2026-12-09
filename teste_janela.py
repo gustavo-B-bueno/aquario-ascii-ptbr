@@ -1,0 +1,106 @@
+"""Teste de fumaca no Windows: abre o aquario de verdade por alguns segundos.
+
+Exercita o que so existe no Windows (bandeja, atalhos, leitura de CPU,
+captura de tela, GIF) e grava o resultado em saida/. Uso: py teste_janela.py
+"""
+import importlib.machinery
+import importlib.util
+import json
+import os
+import sys
+import tempfile
+import time
+import traceback
+from pathlib import Path
+
+os.environ["AQUARIO_PASTA"] = tempfile.mkdtemp(prefix="aquario-janela-")
+SAIDA = Path(__file__).with_name("saida")
+SAIDA.mkdir(exist_ok=True)
+_l = importlib.machinery.SourceFileLoader("aquario", str(Path(__file__).with_name("aquario.pyw")))
+aq = importlib.util.module_from_spec(importlib.util.spec_from_loader("aquario", _l))
+_l.exec_module(aq)
+aq.Atualizador.procurar = lambda *a: False   # sem internet no teste
+aq.Clima.manter = lambda *a: None
+
+resultado, falhas = {}, []
+
+
+def medir(nome, f):
+    try:
+        resultado[nome] = repr(f())[:300]
+    except Exception:
+        resultado[nome] = "ERRO: " + traceback.format_exc()[-600:]
+        falhas.append(nome)
+
+
+j = aq.Janela()
+a = j.aq
+a.moedas = 999
+for e in ("palhaco", "baiacu", "espada"):
+    a.comprar_peixe(e).xp = 300
+a.comprar_brinquedo("anel")
+a.config["fundo"] = "agua"
+j.montar()
+a.alimentar()
+
+
+def testar():
+    m = j.maquina
+    medir("maquina", lambda: m is not None)
+    if m:
+        m.cpu()
+        time.sleep(.3)
+        medir("cpu", m.cpu)
+        medir("memoria", m.mem)
+        medir("ocioso", m.ocioso)
+        medir("online", m.online)
+        medir("som", m.som)
+        medir("clicou", m.clicou)
+    medir("bandeja", lambda: j.bandeja is not None)
+    if j.bandeja:
+        medir("atalhos", lambda: dict(j.bandeja.atalhos_ok))
+        medir("notificar", lambda: j.bandeja.notificar("Aquário ASCII", "teste"))
+    medir("tela_cheia", j.tela_cheia)
+    medir("area", j.area)
+    medir("fps", lambda: (j.fps, round(j.custo * 1000, 2)))
+
+    def foto():
+        x, y, w, h = j.retangulo()
+        dados = aq.capturar_tela(x, y, w, h)
+        (SAIDA / "janela.png").write_bytes(aq.fazer_png(w, h, dados))
+        return (x, y, w, h, len(dados), len(set(dados[::97])))
+    medir("captura", foto)
+
+    def autostart():
+        antes = j.autostart()
+        j.alternar_autostart()
+        depois = j.autostart()
+        if depois != antes:
+            j.alternar_autostart()
+        return antes, depois, j.autostart()
+    medir("iniciar_com_windows", autostart)
+    medir("so_area_de_trabalho", lambda: (j.mudar("topo", False), j.so_area_de_trabalho(), j.mudar("topo", True)))
+    medir("esconder", lambda: (j.mostrar_esconder(), j.oculto, j.mostrar_esconder(), j.oculto))
+    j.mostrar_arquivo = lambda c: None
+    medir("gif", j.gravar_gif)
+
+
+def terminar():
+    quadros = list(Path(aq.pasta_imagens()).glob("*.gif"))
+    resultado["gif_salvo"] = [q.stat().st_size for q in quadros]
+    if not quadros:
+        falhas.append("gif_salvo")
+    log = aq.PASTA / "erro.log"
+    resultado["erro_log"] = log.read_text("utf-8")[-1500:] if log.exists() else ""
+    if resultado["erro_log"]:
+        falhas.append("erro_log")
+    resultado["falhas"] = falhas
+    (SAIDA / "resultado.json").write_text(json.dumps(resultado, indent=2, ensure_ascii=False), "utf-8")
+    j.sair()
+
+
+j.raiz.after(2500, testar)
+j.raiz.after(9000, terminar)
+j.raiz.mainloop()
+print(json.dumps(resultado, indent=2, ensure_ascii=False))
+sys.exit(1 if falhas else 0)
