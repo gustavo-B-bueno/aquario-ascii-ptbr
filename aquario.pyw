@@ -3380,6 +3380,7 @@ class Janela:
         else:
             j = tk.Toplevel(self.raiz)
             j.overrideredirect(True)
+            j.attributes("-topmost", True)        # antes de posicionar: depois o Windows ignora a posicao
             j.configure(bg="#2b6a96")
             j.bind("<Escape>", lambda e: self.fechar_menu())
             j.bind("<FocusOut>", lambda e: None if WINDOWS else self.raiz.after(150, self.menu_sem_foco))
@@ -3421,8 +3422,9 @@ class Janela:
         if nivel == 0:
             self.menu_xy = (x, y)                 # dai em diante, o menu principal fica parado
         j.geometry("%dx%d+%d+%d" % (w, h, x, y))
-        j.attributes("-topmost", True)            # o aquario pode ter subido por cima ao mudar de camada
-        j.lift()
+        if j.winfo_ismapped():                    # o aquario pode ter subido por cima ao mudar de camada
+            j.attributes("-topmost", True)
+            j.lift()
         self.menu_colunas.append((menu, col, linhas, (x, y, w, h), alturas))
 
     def menu_fechar_janelas(self, n):
