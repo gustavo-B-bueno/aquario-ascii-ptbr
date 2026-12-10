@@ -25,7 +25,7 @@ import zlib
 from functools import lru_cache
 from pathlib import Path
 
-VERSAO = "1.6.6"                  # suba a cada envio ao GitHub: e o que o atualizador compara
+VERSAO = "1.6.7"                  # suba a cada envio ao GitHub: e o que o atualizador compara
 REPOSITORIO = "gustavo-B-bueno/aquario-ascii-ptbr"
 
 # ----------------------------------------------------------------- idioma
@@ -2786,6 +2786,9 @@ class Janela:
                 anotar_erro()
                 self.bandeja = None
         self.fps, self.custo, self.fps_real = self.aq.config["fps"], 0.0, 0.0
+        self.marcas = []
+        import gc
+        gc.callbacks.append(self._coleta)
         if WINDOWS:                           # relogio do Windows com precisao de 1 ms
             try:
                 import ctypes
@@ -3380,8 +3383,9 @@ class Janela:
                 w.destroy()
         else:
             j = tk.Toplevel(self.raiz)
+            j.withdraw()                          # so aparece depois de ter lugar certo
             j.overrideredirect(True)
-            j.attributes("-topmost", True)        # antes de posicionar: depois o Windows ignora a posicao
+            j.attributes("-topmost", True)
             j.configure(bg="#2b6a96")
             j.bind("<Escape>", lambda e: self.fechar_menu())
             j.bind("<FocusOut>", lambda e: None if WINDOWS else self.raiz.after(150, self.menu_sem_foco))
@@ -3426,6 +3430,12 @@ class Janela:
         if j.winfo_ismapped():                    # o aquario pode ter subido por cima ao mudar de camada
             j.attributes("-topmost", True)
             j.lift()
+        else:
+            j.deiconify()
+            j.update_idletasks()
+            j.geometry("+%d+%d" % (x, y))         # o Windows as vezes ignora a posicao na primeira vez
+            self.raiz.after(30, lambda: j.winfo_exists() and (j.winfo_rootx(), j.winfo_rooty()) != (x, y)
+                            and j.geometry("+%d+%d" % (x, y)))
         self.menu_colunas.append((menu, col, linhas, (x, y, w, h), alturas))
 
     def menu_fechar_janelas(self, n):
@@ -3650,10 +3660,44 @@ class Janela:
         ok = ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(e)) == 0
         return ok and e.value in (2, 3, 4)
 
+    # -- diagnostico de travadas: quadros lentos vao para lentidao.log
+    def marcar(self, nome):
+        self.marcas.append((nome, time.perf_counter()))
+
+    def _coleta(self, fase, info):
+        if fase == "start":
+            self.gc_ini = time.perf_counter()
+        elif getattr(self, "gc_ini", None):
+            self.marcas.append(("gc%d(%.0fms)" % (info.get("generation", 0), (time.perf_counter() - self.gc_ini) * 1000),
+                                time.perf_counter()))
+            self.gc_ini = None
+
+    def anotar_lentidao(self, ini, dt):
+        fim = time.perf_counter()
+        custo = fim - ini
+        if self.aq.t < 10 or (custo < .05 and dt < .2):
+            return
+        partes, antes = [], ini
+        for nome, t in self.marcas:
+            if t - antes > .005 or nome.startswith("gc"):
+                partes.append("%s %.0f" % (nome, (t - antes) * 1000))
+            antes = t
+        linha = "%s  intervalo %.0f ms  quadro %.0f ms  itens %d  %s\n" % (
+            time.strftime("%H:%M:%S"), dt * 1000, custo * 1000, self.tela.total(), ", ".join(partes))
+        try:
+            log = PASTA / "lentidao.log"
+            if log.exists() and log.stat().st_size > 100_000:
+                log.replace(PASTA / "lentidao.old.log")
+            with open(log, "a", encoding="utf-8") as f:
+                f.write(linha)
+        except OSError:
+            pass
+
     # -- laco principal
     def quadro(self):
         ini = time.perf_counter()
         dt, self.ultimo = ini - self.ultimo, ini
+        self.marcas = []
         if 0 < dt < 1:
             self.fps_real += (1 / dt - self.fps_real) * .05
         self.lento += dt
@@ -3664,10 +3708,12 @@ class Janela:
             self.cuidar_atualizacao()
             self.visibilidade()
             self.conferir_download()
+            self.marcar("a cada 2s")
         self.rapido += dt
         if self.rapido > .25 and not self.aq.config["topo"] and not self.oculto:
             self.rapido = 0.0
             self.so_area_de_trabalho()
+            self.marcar("fundo da tela")
         if self.oculto:                       # escondido: quase nao gasta CPU
             self.aq.passo(.1)
             self.tocar_sino()
@@ -3679,6 +3725,7 @@ class Janela:
         my = self.raiz.winfo_pointery() - self.raiz.winfo_rooty()
         dentro = bool(self.arrasto) or (0 <= mx < self.w and 0 <= my < self.h)
         x, y = mx / self.tela.cw, my / self.tela.ch
+        self.marcar("janela e mouse")
         self.observar(mx, my)
         g = self.aq.garrafa()
         if self.movendo:
@@ -3699,18 +3746,23 @@ class Janela:
             self.foco = self.aq.perto(x, y, 0) or self.foco
         self.aq.passo(dt)
         self.tocar_sino()
+        self.marcar("simulacao")
         if self.plinhas != self.contar_linhas():
             self.ajustar_painel()
         self.aq.desenhar(self.tela, relogio=not (painel and self.relogio_coberto()))
+        self.marcar("desenho")
         if painel:
             self.info()
+            self.marcar("painel")
         self.tela.fim()
         self.ui.fim()
+        self.marcar("fim do desenho")
         itens = self.tela.total(), self.ui.total()
         if painel and itens != self.ordem:    # painel e botoes na frente dos peixes
             self.ordem = itens
             self.cv.tag_raise("ui")
         self.agendar(ini)
+        self.anotar_lentidao(ini, dt)
 
     def agendar(self, ini):
         """Marca o proximo quadro num horario fixo, para o ritmo nao oscilar."""
@@ -3733,6 +3785,7 @@ class Janela:
             return
         try:
             clicou = m.clicou()
+            self.marcar("cliques")
             perto = 140 * self.dpi
             if (clicou and liga["cliques"] and not self.arrasto and not self.movendo
                     and -perto < mx < self.w + perto and -perto < my < self.h + perto
@@ -3743,12 +3796,14 @@ class Janela:
                 self.aq.som = max(pico, self.aq.som * .88)
             else:
                 self.aq.som = 0.0
+            self.marcar("som")
             if time.time() >= self.prox_leitura:
                 self.prox_leitura = time.time() + 2
                 d = liga["desempenho"]
                 self.aq.sentir(m.cpu() if d else None, m.mem() if d else None,
                                m.ocioso() if liga["atividade"] else 0.0,
                                m.online() if liga["internet"] else True)
+                self.marcar("cpu, memoria e rede")
         except (OSError, ValueError, TypeError, AttributeError):
             anotar_erro()                     # desiste das reacoes, nao do aquario
             self.maquina = None

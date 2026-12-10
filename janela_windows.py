@@ -97,6 +97,7 @@ def menu():
     baixo = j.raiz.winfo_screenheight() - 120  # perto da barra de tarefas, como no PC do usuario
     j.menu(type("Clique", (), {"x": 0, "y": 0, "x_root": 150, "y_root": baixo})())
     antes_xy = j.menu_colunas[0][3]
+    j.menu_janela.update()                    # como ao passar o mouse: o principal ja esta na tela
     j.menu_abrir(0, acha(j.menu_raiz, "Aquário", "Aquarium"))
     j.menu_abrir(1, acha(j.menu_colunas[1][0], "Efeitos", "Effects"))
     efeitos = j.menu_colunas[2][0]
@@ -117,6 +118,9 @@ def foto_menu():
     if j.menu_janela is None:
         return falhas.append("menu sumiu sozinho")
     caixas = [(q.winfo_rootx(), q.winfo_rooty(), q.winfo_width(), q.winfo_height()) for q in j.menu_janelas]
+    for real, col in zip(caixas, j.menu_colunas):
+        if real[:2] != col[3][:2]:
+            falhas.append("submenu fora do lugar: %s em vez de %s" % (real[:2], col[3][:2]))
     x, y = min(c[0] for c in caixas), min(c[1] for c in caixas)
     w = max(c[0] + c[2] for c in caixas) - x
     h = max(c[1] + c[3] for c in caixas) - y
@@ -134,6 +138,8 @@ def terminar():
     resultado["erro_log"] = log.read_text("utf-8")[-1500:] if log.exists() else ""
     if resultado["erro_log"]:
         falhas.append("erro_log")
+    lento = aq.PASTA / "lentidao.log"
+    resultado["lentidao"] = lento.read_text("utf-8")[-1500:] if lento.exists() else ""
     resultado["falhas"] = falhas
     (SAIDA / "resultado.json").write_text(json.dumps(resultado, indent=2, ensure_ascii=False), "utf-8")
     j.sair()
