@@ -25,7 +25,7 @@ import zlib
 from functools import lru_cache
 from pathlib import Path
 
-VERSAO = "1.6.7"                  # suba a cada envio ao GitHub: e o que o atualizador compara
+VERSAO = "1.6.8"                  # suba a cada envio ao GitHub: e o que o atualizador compara
 REPOSITORIO = "gustavo-B-bueno/aquario-ascii-ptbr"
 
 # ----------------------------------------------------------------- idioma
@@ -2425,8 +2425,26 @@ class Tela:
         self.cv, self.familia, self.tag = cv, familia, tag
         self.px, self.rel_a = px, 2.5         # rel_a = altura do relogio, em linhas
         self.cw, self.ch = self.px * .56, self.px * 1.08
-        self.secoes, self.cresceu = {}, False
+        self.secoes, self.cresceu, self.marcos = {}, False, None
         self.secao("")
+
+    def preparar(self):
+        """Um marco vazio por camada, na ordem de CAMADAS. Item novo entra logo
+        abaixo do marco da sua camada: sem reordenar a tela inteira (isso travava)."""
+        self.marcos = {nome: self.cv.create_text(0, 0, text="", tags=(self.tag,)) for nome in CAMADAS}
+
+    def _marco(self, nome):
+        m = self.marcos.get(nome)
+        if m is None:                         # secao fora de CAMADAS: fica no fundo
+            m = self.marcos[nome] = self.cv.create_text(0, 0, text="", tags=(self.tag,))
+            self.cv.tag_lower(m, self.marcos[CAMADAS[0]])
+        return m
+
+    def _novo(self, item):
+        if self.marcos is None:
+            self.cresceu = True
+        else:
+            self.cv.tag_lower(item, self._marco(self.nome))
 
     def secao(self, nome):
         if nome not in self.secoes:
@@ -2443,7 +2461,7 @@ class Tela:
             if i == len(itens):
                 itens.append(self.cv.create_text(0, 0, text="", tags=(self.tag, self.tag + ":" + self.nome)))
                 estado.append((0, 0, "", "", None, "center"))
-                self.cresceu = True
+                self._novo(itens[-1])
             elif estado[i][2]:
                 self.cv.itemconfigure(itens[i], text="")
                 estado[i] = estado[i][:2] + ("",) + estado[i][3:]
@@ -2455,7 +2473,7 @@ class Tela:
             itens.append(self.cv.create_text(x, y, text=txt, fill=c, font=fonte, anchor=anc,
                                              tags=(self.tag, self.tag + ":" + self.nome)))
             estado.append(novo)
-            self.cresceu = True
+            self._novo(itens[-1])
             return
         velho, item = estado[i], itens[i]
         if novo == velho:
@@ -2843,10 +2861,12 @@ class Janela:
         self.chao = ret(0, 0, 1, 1, width=0, fill=areia)
         # placa atras do relogio enquanto ele e posicionado (o clique precisa de fundo)
         self.placa = ret(0, 0, 1, 1, width=0, fill="#17344d", state="hidden")
+        self.tela.preparar()                  # cena acima do fundo...
         self.painel = ret(0, 0, 1, 1, width=0, fill=PAINEL, state="hidden", tags="ui")
         # moldura: 4 lados e 4 cantos, so aparece com o mouse em cima
         self.moldura = [ret(0, 0, 1, 1, width=0, fill="#2c5f86" if i < 4 else "#6fc3ef",
                             state="hidden", tags="ui") for i in range(8)]
+        self.ui.preparar()                    # ...e textos do painel acima de tudo
         if cfg["tam"]:
             w, h = (v * self.dpi for v in cfg["tam"])
         else:
@@ -3675,6 +3695,13 @@ class Janela:
     def anotar_lentidao(self, ini, dt):
         fim = time.perf_counter()
         custo = fim - ini
+        r = self.resumo = getattr(self, "resumo", None) or [fim, 0, 0.0, 0.0, 0]
+        r[1], r[2], r[3] = r[1] + 1, r[2] + custo, max(r[3], custo)
+        r[4] += dt > .1
+        if fim - r[0] > 300:                  # a cada 5 min, um resumo do ritmo normal
+            self.resumo = None
+            self.gravar_lentidao("%s  resumo de 5 min: quadro medio %.1f ms, pior %.0f ms, %d pausas acima de 100 ms\n"
+                                 % (time.strftime("%H:%M:%S"), r[2] / r[1] * 1000, r[3] * 1000, r[4]))
         if self.aq.t < 10 or (custo < .05 and dt < .2):
             return
         partes, antes = [], ini
@@ -3682,8 +3709,11 @@ class Janela:
             if t - antes > .005 or nome.startswith("gc"):
                 partes.append("%s %.0f" % (nome, (t - antes) * 1000))
             antes = t
-        linha = "%s  intervalo %.0f ms  quadro %.0f ms  itens %d  %s\n" % (
-            time.strftime("%H:%M:%S"), dt * 1000, custo * 1000, self.tela.total(), ", ".join(partes))
+        self.gravar_lentidao("%s  intervalo %.0f ms  quadro %.0f ms  itens %d  %s\n" % (
+            time.strftime("%H:%M:%S"), dt * 1000, custo * 1000, self.tela.total(), ", ".join(partes)))
+
+    @staticmethod
+    def gravar_lentidao(linha):
         try:
             log = PASTA / "lentidao.log"
             if log.exists() and log.stat().st_size > 100_000:
@@ -3758,8 +3788,8 @@ class Janela:
         self.ui.fim()
         self.marcar("fim do desenho")
         itens = self.tela.total(), self.ui.total()
-        if painel and itens != self.ordem:    # painel e botoes na frente dos peixes
-            self.ordem = itens
+        if painel and itens != self.ordem and self.ui.marcos is None:
+            self.ordem = itens                # so sem marcos: com eles a ordem ja nasce certa
             self.cv.tag_raise("ui")
         self.agendar(ini)
         self.anotar_lentidao(ini, dt)
