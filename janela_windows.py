@@ -36,6 +36,7 @@ def medir(nome, f):
         falhas.append(nome)
 
 
+aq.letras_sem_suavizacao = lambda: False
 j = aq.Janela()
 a = j.aq
 a.moedas = 999
