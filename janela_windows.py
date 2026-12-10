@@ -96,7 +96,7 @@ def menu():
     """O menu novo: abre dois niveis, marca uma opcao e precisa continuar aberto."""
     baixo = j.raiz.winfo_screenheight() - 120  # perto da barra de tarefas, como no PC do usuario
     j.menu(type("Clique", (), {"x": 0, "y": 0, "x_root": 150, "y_root": baixo})())
-    antes_xy = j.menu_janelas[0].winfo_geometry()
+    antes_xy = j.menu_colunas[0][3]
     j.menu_abrir(0, acha(j.menu_raiz, "Aquário", "Aquarium"))
     j.menu_abrir(1, acha(j.menu_colunas[1][0], "Efeitos", "Effects"))
     efeitos = j.menu_colunas[2][0]
@@ -107,7 +107,7 @@ def menu():
         falhas.append("menu fechou depois do clique")
         return antes
     j.menu_janela.update()
-    depois_xy = j.menu_janelas[0].winfo_geometry()
+    depois_xy = j.menu_colunas[0][3]
     if antes_xy != depois_xy:
         falhas.append("menu principal mudou de lugar: %s -> %s" % (antes_xy, depois_xy))
     return antes, j.menu_colunas[2][0].itens[i][1], antes_xy, depois_xy, [c[3] for c in j.menu_colunas]
