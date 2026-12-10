@@ -88,6 +88,37 @@ def testar():
     medir("gif", j.gravar_gif)
 
 
+def acha(menu, *nomes):
+    return next(i for i, x in enumerate(menu.itens) if any(n in x[1] for n in nomes))
+
+
+def menu():
+    """O menu novo: abre dois niveis, marca uma opcao e precisa continuar aberto."""
+    j.menu(type("Clique", (), {"x": 0, "y": 0, "x_root": 150, "y_root": 120})())
+    j.menu_abrir(0, acha(j.menu_raiz, "Aquário", "Aquarium"))
+    j.menu_abrir(1, acha(j.menu_colunas[1][0], "Efeitos", "Effects"))
+    j.menu_posicionar()
+    efeitos = j.menu_colunas[2][0]
+    i = acha(efeitos, "Bolhas", "Bubbles")
+    antes = efeitos.itens[i][1]
+    j.menu_clicou(2, i)
+    if j.menu_janela is None or len(j.menu_colunas) != 3:
+        falhas.append("menu fechou depois do clique")
+        return antes
+    j.menu_janela.update()
+    return antes, j.menu_colunas[2][0].itens[i][1], j.menu_janela.winfo_geometry()
+
+
+def foto_menu():
+    jm = j.menu_janela
+    if jm is None:
+        return falhas.append("menu sumiu sozinho")
+    x, y, w, h = jm.winfo_rootx(), jm.winfo_rooty(), jm.winfo_width(), jm.winfo_height()
+    (SAIDA / "menu.png").write_bytes(aq.fazer_png(w, h, aq.capturar_tela(x, y, w, h)))
+    j.fechar_menu()
+    return x, y, w, h, j.menu_janela is None
+
+
 def terminar():
     quadros = list(Path(aq.pasta_imagens()).glob("*.gif"))
     resultado["gif_salvo"] = [q.stat().st_size for q in quadros]
@@ -100,13 +131,16 @@ def terminar():
     resultado["falhas"] = falhas
     (SAIDA / "resultado.json").write_text(json.dumps(resultado, indent=2, ensure_ascii=False), "utf-8")
     j.sair()
-    foto = SAIDA / "janela.png"
-    if foto.exists():                         # a imagem vai no registro, em base64
-        import base64
-        print("FOTO-INICIO" + base64.b64encode(foto.read_bytes()).decode() + "FOTO-FIM")
+    import base64                             # as imagens vao no registro, em base64
+    for nome in ("janela", "menu"):
+        foto = SAIDA / (nome + ".png")
+        if foto.exists():
+            print("FOTO-%s-INICIO" % nome + base64.b64encode(foto.read_bytes()).decode() + "FOTO-FIM")
 
 
 j.raiz.after(2500, testar)
+j.raiz.after(7000, lambda: medir("menu", menu))
+j.raiz.after(7800, lambda: medir("foto_menu", foto_menu))
 j.raiz.after(9000, terminar)
 j.raiz.mainloop()
 print(json.dumps(resultado, indent=2, ensure_ascii=False))

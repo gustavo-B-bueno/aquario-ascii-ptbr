@@ -25,7 +25,7 @@ import zlib
 from functools import lru_cache
 from pathlib import Path
 
-VERSAO = "1.6.4"                  # suba a cada envio ao GitHub: e o que o atualizador compara
+VERSAO = "1.6.5"                  # suba a cada envio ao GitHub: e o que o atualizador compara
 REPOSITORIO = "gustavo-B-bueno/aquario-ascii-ptbr"
 
 # ----------------------------------------------------------------- idioma
@@ -2698,6 +2698,31 @@ class Maquina:
         return medidor if medidor.value else None
 
 
+class MenuAquario:
+    """Estrutura de um menu (rotulos, acoes e submenus), desenhada por Janela.desenhar_menu.
+
+    O menu nativo do Windows fecha a cada clique; este fica aberto para
+    marcar varias opcoes seguidas e so fecha com Esc, clicando fora ou
+    numa opcao que abre outra janela.
+    """
+
+    def __init__(self, fecha=False):
+        self.itens, self.fecha = [], fecha
+
+    def add_command(self, label, command=None, state="normal", fecha=False):
+        self.itens.append(("acao", label, command or (lambda: None), state, fecha or self.fecha))
+
+    def add_cascade(self, label, menu, state="normal"):
+        self.itens.append(("grupo", label, menu, state, False))
+
+    def add_separator(self):
+        self.itens.append(("linha", "", None, "disabled", False))
+
+    @property
+    def e(self):                              # (rotulo, acao ou submenu), usado nos testes
+        return [(x[1], x[2]) for x in self.itens if x[0] != "linha"]
+
+
 class Janela:
     BOTOES = []                           # montados em aplicar_idioma: (x, texto, acao)
     SETAS = ({"n": "size_ns", "s": "size_ns", "e": "size_we", "w": "size_we", "nw": "size_nw_se",
@@ -2732,7 +2757,7 @@ class Janela:
         self.cv.bind("<ButtonPress-1>", self.apertou)
         self.cv.bind("<B1-Motion>", self.arrastou)
         self.cv.bind("<ButtonRelease-1>", self.soltou)
-        self.cv.bind("<Button-3>", self.menu)
+        self.cv.bind("<Button-3>", lambda e: self.fechar_menu() if getattr(self, "menu_janela", None) else self.menu(e))
         self.cv.bind("<Motion>", self.seta)
         raiz.report_callback_exception = lambda *e: anotar_erro()
         raiz.protocol("WM_DELETE_WINDOW", self.sair)
@@ -2975,6 +3000,9 @@ class Janela:
                 and (x - .5) * self.tela.cw < self.pcol * self.ui.cw)
 
     def apertou(self, e):
+        if getattr(self, "menu_janela", None):   # clique fora do menu so o fecha
+            self.arrasto = None
+            return self.fechar_menu()
         if self.movendo:                      # este clique larga o que estava no mouse
             self.movendo = None
             self.aq.salvar()
@@ -3074,31 +3102,28 @@ class Janela:
             self.aq.carinho(self.foco)
         elif nome == "menu":
             self.menu(e)
+
         else:
             self.aq.redimensionar(self.foco, .1 if nome == "+" else -.1)
 
     # -- menu
-    def tema(self):
-        return dict(tearoff=0, bd=0, relief="flat", font=(self.familia, 10), bg=PAINEL, fg="#cfe6f7",
-                    activebackground="#1f5a82", activeforeground="#ffffff",
-                    disabledforeground="#6f93b0")
-
-    def menu(self, e):
-        tk, aq, cfg = self.tk, self.aq, self.aq.config
+    def menu(self, e, caminho=None):
+        """Monta o menu. Com caminho (indices dos submenus abertos), redesenha no lugar."""
+        aq, cfg = self.aq, self.aq.config
         p = self.foco
 
         def liga(chave, a=True, b=False):
             return lambda: self.mudar(chave, b if cfg[chave] == a else a)
 
-        def grupo(pai, titulo=None, estado="normal"):
-            g = tk.Menu(pai, **self.tema())
+        def grupo(pai=None, titulo=None, estado="normal", fecha=False):
+            g = MenuAquario(fecha)
             if titulo:
                 pai.add_cascade(label="    " + tr(titulo), menu=g, state=estado)
             return g
 
         # letra de largura fixa: as marcas ficam alinhadas em coluna
-        def item(menu, texto, acao, estado="normal"):
-            menu.add_command(label="    " + tr(texto), command=acao or (lambda: None), state=estado)
+        def item(menu, texto, acao, estado="normal", fecha=False):
+            menu.add_command(label="    " + tr(texto), command=acao, state=estado, fecha=fecha)
 
         def caixa(menu, texto, ligado, acao):
             menu.add_command(label=("[x] " if ligado else "[ ] ") + tr(texto), command=acao or (lambda: None))
@@ -3111,15 +3136,13 @@ class Janela:
                              state="normal" if pode and aq.moedas >= valor else "disabled")
 
         solto = "disabled" if cfg["travado"] else "normal"
-        if getattr(self, "menu_aberto", None):  # o menu anterior e seus submenus vao embora
-            self.menu_aberto.destroy()
-        m = self.menu_aberto = grupo(self.raiz)
+        m = grupo()
         m.add_command(label="><> %s, %s" % (p.nome, FASES[p.fase][1]), state="disabled")
         m.add_separator()
 
         # -- o dia a dia: so aparece o que da para fazer agora
         if self.escondido:
-            item(m, "Mostrar o aquário", self.mostrar_esconder)
+            item(m, "Mostrar o aquário", self.mostrar_esconder, fecha=True)
         item(m, "Alimentar", aq.alimentar)
         item(m, "Fazer carinho", lambda: aq.carinho(p))
         preco(m, "Dar um camarão", PRECO_CAMARAO, aq.dar_camarao)
@@ -3131,7 +3154,7 @@ class Janela:
             item(m, tr("Podar as algas (%d%% altas)") % aq.mato, aq.podar)
         nova = self.atualizador.disponivel
         if nova:
-            item(m, tr("Instalar a versão %s") % nome_versao(nova[1]), self.instalar)
+            item(m, tr("Instalar a versão %s") % nome_versao(nova[1]), self.instalar, fecha=True)
         m.add_separator()
 
         # -- peixes: cuidar dos que voce ja tem
@@ -3163,7 +3186,7 @@ class Janela:
         g.add_separator()
         for titulo, catalogo, tem, comprar in (
                 ("Brinquedos", {k: v[:2] for k, v in BRINQUEDOS.items()}, aq.brinquedos, aq.comprar_brinquedo),
-                ("Enfeites", {k: v[:2] for k, v in ENFEITES.items()}, aq.enfeites, self.por_enfeite),
+                ("Enfeites", {k: v[:2] for k, v in ENFEITES.items()}, aq.enfeites, self.por_enfeite),   # sai na ponta do mouse
                 ("Temas", {k: v[:2] for k, v in TEMAS.items() if v[1]}, aq.temas, self.por_tema)):
             c = grupo(g, titulo)
             for k, (nome, valor) in catalogo.items():
@@ -3251,8 +3274,8 @@ class Janela:
         item(g, "Árvore da família...", self.ver_familia)
         g.add_separator()
         pode = "normal" if WINDOWS else "disabled"
-        item(g, "Tirar uma foto", self.tirar_foto, pode)
-        item(g, "Gravar um GIF de 3 s", self.gravar_gif, pode if self.gif is None else "disabled")
+        item(g, "Tirar uma foto", self.tirar_foto, pode, fecha=True)    # o menu nao pode sair na foto
+        item(g, "Gravar um GIF de 3 s", self.gravar_gif, pode if self.gif is None else "disabled", fecha=True)
         m.add_separator()
 
         # -- ajustes: o que se configura uma vez
@@ -3271,7 +3294,7 @@ class Janela:
             c.add_separator()
             caixa(c, "Iniciar com o Windows", self.autostart(), self.alternar_autostart)
         if self.bandeja:
-            item(c, "Esconder (volta pelo ícone perto do relógio)", self.mostrar_esconder)
+            item(c, "Esconder (volta pelo ícone perto do relógio)", self.mostrar_esconder, fecha=True)
         c = grupo(g, "Zoom do desenho")
         for nome, v in (("Pequeno", .8), ("Médio", 1.0), ("Grande", 1.4), ("Enorme", 1.9)):
             escolha(c, nome, cfg["escala"] == v, lambda v=v: self.mudar("escala", v))
@@ -3308,7 +3331,7 @@ class Janela:
                             (3, "Ctrl+Alt+M  abrir o menu")):
                 ocupado = cfg["atalhos"] and not self.bandeja.atalhos_ok.get(i)
                 item(c, tr(nome) + (tr("  (em uso por outro programa)") if ocupado else ""), None, "disabled")
-        c = grupo(g, "Idioma / Language")
+        c = grupo(g, "Idioma / Language", fecha=True)
         atual_idioma = cfg["idioma"] or IDIOMA
         for k, nome in (("pt", "Português"), ("en", "English")):
             escolha(c, nome, atual_idioma == k, lambda k=k: self.trocar_idioma(k))
@@ -3316,7 +3339,7 @@ class Janela:
         c = grupo(g, "Atualização")
         c.add_command(label="    %s %s" % (tr("Aquário ASCII"), VERSAO), state="disabled")
         if nova:
-            item(c, tr("Instalar a versão %s") % nome_versao(nova[1]), self.instalar)
+            item(c, tr("Instalar a versão %s") % nome_versao(nova[1]), self.instalar, fecha=True)
         item(c, "Procurando..." if self.atualizador.ocupado else "Procurar agora",
              lambda: self.atualizador.procurar(True), "disabled" if self.atualizador.ocupado else "normal")
         caixa(c, "Procurar sozinho uma vez por dia", cfg["atualizar_auto"], liga("atualizar_auto"))
@@ -3326,11 +3349,153 @@ class Janela:
             item(c, "Voltar para a versão anterior...", lambda: self.voltar_versao(anterior))
 
         m.add_separator()
-        item(m, "Salvar e sair", self.sair)
+        item(m, "Salvar e sair", self.sair, fecha=True)
+        x, y = (e.x_root, e.y_root) if e else self.menu_xy
+        self.desenhar_menu(m, x, y, caminho)
+
+    # -- o menu desenhado: colunas lado a lado, uma por nivel aberto
+    def desenhar_menu(self, m, x, y, caminho=None):
+        tk = self.tk
+        j = getattr(self, "menu_janela", None)
+        if caminho is None or not j:
+            self.fechar_menu()
+            j = self.menu_janela = tk.Toplevel(self.raiz)
+            j.overrideredirect(True)
+            j.attributes("-topmost", True)
+            j.configure(bg="#2b6a96")
+            j.bind("<Escape>", lambda e: self.fechar_menu())
+            j.bind("<FocusOut>", lambda e: None if WINDOWS else self.raiz.after(150, self.menu_sem_foco))
+            self.menu_xy, self.menu_viu_foco = (x, y), False
+            if WINDOWS and not getattr(self, "menu_vigiando", False):
+                self.menu_vigiando = True
+                self.raiz.after(200, self.vigiar_menu)
+        for w in j.winfo_children():
+            w.destroy()
+        self.menu_raiz, self.menu_colunas, self.menu_caminho = m, [], []
+        self.menu_coluna(m, 0)
+        for i in caminho or []:
+            if not self.menu_abrir(len(self.menu_colunas) - 1, i):
+                break
+        self.menu_posicionar()
+        j.focus_force()
+
+    def menu_coluna(self, menu, nivel, topo=0):
+        tk, fonte = self.tk, (self.familia, 10)
+        col = tk.Frame(self.menu_janela, bg=PAINEL, padx=2, pady=3)
+        col.pack(side="left", anchor="n", padx=(0 if nivel else 1, 1), pady=(1 + topo, 1))
+        largura = max([len(x[1]) for x in menu.itens] + [10]) + 3
+        linhas = []
+        for i, (tipo, texto, alvo, estado, _) in enumerate(menu.itens):
+            if tipo == "linha":
+                tk.Frame(col, bg="#25435e", height=1).pack(fill="x", padx=6, pady=3)
+                linhas.append(None)
+                continue
+            if tipo == "grupo":
+                texto = texto.ljust(largura - 2) + "›"
+            ativo = estado != "disabled"
+            w = tk.Label(col, text=texto.ljust(largura), anchor="w", font=fonte, bd=0, padx=8, pady=2,
+                         bg=PAINEL, fg="#cfe6f7" if ativo else "#5f7f9a", cursor="hand2" if ativo else "")
+            w.pack(fill="x")
+            linhas.append(w)
+            if ativo:
+                w.bind("<Enter>", lambda e, n=nivel, i=i: self.menu_passou(n, i))
+                w.bind("<Leave>", lambda e, n=nivel, i=i: self.menu_pintar(n, i))
+                w.bind("<ButtonRelease-1>", lambda e, n=nivel, i=i: self.menu_clicou(n, i))
+        self.menu_colunas.append((menu, col, linhas, topo))
+
+    def menu_pintar(self, nivel, i, luz=False):
+        if nivel >= len(self.menu_colunas):
+            return
+        w = self.menu_colunas[nivel][2][i]
+        aberto = nivel < len(self.menu_caminho) and self.menu_caminho[nivel] == i
+        if w and w.winfo_exists():
+            w.configure(bg="#1f5a82" if luz else "#173c58" if aberto else PAINEL,
+                        fg="#ffffff" if luz or aberto else "#cfe6f7")
+
+    def menu_passou(self, nivel, i):
+        self.menu_pintar(nivel, i, True)
+        if self.menu_colunas[nivel][0].itens[i][0] == "grupo":   # submenu abre so de passar o mouse
+            espera = getattr(self, "menu_espera", None)
+            if espera:
+                self.raiz.after_cancel(espera)
+            self.menu_espera = self.raiz.after(180, lambda: self.menu_abrir_se_ainda(nivel, i))
+
+    def menu_abrir_se_ainda(self, nivel, i):
+        self.menu_espera = None
+        x, y = self.raiz.winfo_pointerx(), self.raiz.winfo_pointery()
+        w = self.menu_colunas[nivel][2][i] if nivel < len(self.menu_colunas) else None
+        if w and w.winfo_exists() and w.winfo_containing(x, y) is w:
+            self.menu_abrir(nivel, i)
+            self.menu_posicionar()
+
+    def menu_abrir(self, nivel, i):
+        """Abre o submenu i da coluna nivel, fechando as colunas mais fundas."""
+        menu, col, linhas, topo = self.menu_colunas[nivel]
+        if i >= len(menu.itens) or menu.itens[i][0] != "grupo" or menu.itens[i][3] == "disabled":
+            return False
+        if self.menu_caminho[nivel:nivel + 1] == [i] and len(self.menu_colunas) > nivel + 1:
+            return True
+        for _, c, _, _ in self.menu_colunas[nivel + 1:]:
+            c.destroy()
+        del self.menu_colunas[nivel + 1:]
+        antigos = self.menu_caminho[nivel:]
+        self.menu_caminho[nivel:] = [i]
+        for k in antigos[:1]:
+            self.menu_pintar(nivel, k)
+        self.menu_janela.update_idletasks()
+        self.menu_coluna(menu.itens[i][2], nivel + 1, topo + linhas[i].winfo_y())
+        self.menu_pintar(nivel, i)
+        return True
+
+    def menu_clicou(self, nivel, i):
+        tipo, texto, alvo, estado, fecha = self.menu_colunas[nivel][0].itens[i]
+        if tipo == "grupo":
+            self.menu_abrir(nivel, i)
+            return self.menu_posicionar()
+        if fecha or texto.rstrip().endswith("...") or "mouse" in texto:
+            self.fechar_menu()            # caixas de dialogo e o mouse precisam da tela livre
+            return alvo()
+        caminho = self.menu_caminho[:nivel]
         try:
-            m.tk_popup(e.x_root, e.y_root)
+            alvo()
         finally:
-            m.grab_release()
+            if self.movendo:              # comprou um enfeite: ele sai na ponta do mouse
+                self.fechar_menu()
+            elif getattr(self, "menu_janela", None):
+                self.menu(None, caminho)  # redesenha com as marcas novas, no mesmo lugar
+
+    def menu_posicionar(self):
+        j = self.menu_janela
+        j.update_idletasks()
+        w, h = j.winfo_reqwidth(), j.winfo_reqheight()
+        x0, y0 = self.menu_xy
+        x = max(0, min(x0, j.winfo_screenwidth() - w - 2))
+        y = max(0, min(y0, j.winfo_screenheight() - h - 2))
+        j.geometry("%dx%d+%d+%d" % (w, h, x, y))
+
+    def menu_sem_foco(self):
+        j = getattr(self, "menu_janela", None)
+        if j and j.focus_get() is None:
+            self.fechar_menu()
+
+    def vigiar_menu(self):
+        """No Windows: o menu fecha quando outro programa (ou a area de trabalho) vem para frente."""
+        if not getattr(self, "menu_janela", None):
+            self.menu_vigiando = False
+            return
+        self.raiz.after(200, self.vigiar_menu)
+        if not hasattr(self, "win"):
+            self.win = Win32(self.raiz.winfo_id())
+        if self.win.ativa_e_nossa():
+            self.menu_viu_foco = True
+        elif self.menu_viu_foco:
+            self.fechar_menu()
+
+    def fechar_menu(self):
+        j = getattr(self, "menu_janela", None)
+        self.menu_janela = None
+        if j:
+            j.destroy()
 
     def tamanho_padrao(self):
         self.aq.config.update(tam=None, escala=1.0)
