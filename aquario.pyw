@@ -25,7 +25,7 @@ import zlib
 from functools import lru_cache
 from pathlib import Path
 
-VERSAO = "1.6.1"                  # suba a cada envio ao GitHub: e o que o atualizador compara
+VERSAO = "1.6.2"                  # suba a cada envio ao GitHub: e o que o atualizador compara
 REPOSITORIO = "gustavo-B-bueno/aquario-ascii-ptbr"
 
 # ----------------------------------------------------------------- idioma
@@ -2036,7 +2036,7 @@ class Aquario:
         sec("particulas")
         if fx["particulas"] and not self.terminal:
             fundo = max(1.0, CHAO - 2.5 - self.nivel)
-            for k, (px, py, v, f) in enumerate(self.particulas[:int(LARGURA * .6)]):
+            for k, (px, py, v, f) in enumerate(self.particulas[:min(60, int(LARGURA * .6))]):
                 y = 2 + self.nivel + (py * fundo + t * .12 * v) % fundo
                 x = (px * LARGURA + math.sin(t * .35 * v + f) * 1.4) % LARGURA
                 if self.coberto(x, y):
@@ -2524,6 +2524,7 @@ class Win32:
         self.u = u = ctypes.WinDLL("user32")
         for nome, ret, args in (
                 ("GetForegroundWindow", w.HWND, []),
+                ("GetWindowThreadProcessId", w.DWORD, [w.HWND, ctypes.POINTER(w.DWORD)]),
                 ("GetTopWindow", w.HWND, [w.HWND]),
                 ("GetWindow", w.HWND, [w.HWND, w.UINT]),
                 ("GetAncestor", w.HWND, [w.HWND, w.UINT]),
@@ -2543,6 +2544,13 @@ class Win32:
 
     def classe_ativa(self):
         return self.classe(self.u.GetForegroundWindow())
+
+    def ativa_e_nossa(self):
+        """A janela em primeiro plano e deste programa (menu, caixa de dialogo...)?"""
+        import ctypes
+        pid = ctypes.c_ulong(0)
+        self.u.GetWindowThreadProcessId(self.u.GetForegroundWindow(), ctypes.byref(pid))
+        return pid.value == os.getpid()
 
     def desktop_acima(self):
         """A area de trabalho (a que tem os icones) esta na frente do aquario?"""
@@ -2663,7 +2671,7 @@ class Maquina:
         """Volume de pico que esta saindo agora, de 0 a 1."""
         c, agora = self.c, time.time()
         if agora >= self.prox_medidor:        # refaz, pois a saida de som pode mudar
-            self.prox_medidor = agora + 10
+            self.prox_medidor = agora + 60
             self._soltar(self.medidor)
             self.medidor = self._abrir_medidor()
         if not self.medidor:
@@ -2749,7 +2757,7 @@ class Janela:
             except (OSError, AttributeError, ValueError):
                 anotar_erro()
                 self.bandeja = None
-        self.fps, self.custo = self.aq.config["fps"], 0.0
+        self.fps, self.custo, self.fps_real = self.aq.config["fps"], 0.0, 0.0
         if WINDOWS:                           # relogio do Windows com precisao de 1 ms
             try:
                 import ctypes
@@ -2903,6 +2911,8 @@ class Janela:
             return self.raiz.lower()
         if not hasattr(self, "win"):
             self.win = Win32(self.raiz.winfo_id())
+        if self.win.ativa_e_nossa():
+            return    # menu ou janela do aquario aberto: empurrar para o fundo levaria o menu junto
         classe = self.win.classe_ativa()
         if classe in Win32.DESKTOP:
             if self.erguido or self.win.desktop_acima():
@@ -3455,6 +3465,8 @@ class Janela:
     def quadro(self):
         ini = time.perf_counter()
         dt, self.ultimo = ini - self.ultimo, ini
+        if 0 < dt < 1:
+            self.fps_real += (1 / dt - self.fps_real) * .05
         self.lento += dt
         if self.lento > 2:
             self.lento = 0
@@ -3844,8 +3856,8 @@ class Janela:
                 linha = linha.replace(tr("umidade"), tr("um.")).replace(" km/h", "")[:int(col) - 3]
             t.txt(1.5, y0 + 5.55, linha, "#a9c8e2")
         if self.aq.cpu is not None:
-            t.txt(1.5, y0 + 1.2 * self.plinhas - .45, tr("cpu %d%%   memória %d%%")
-                  % (self.aq.cpu * 100, (self.aq.mem or 0) * 100), cor(.45 - .42 * self.aq.calor, .7, .66))
+            t.txt(1.5, y0 + 1.2 * self.plinhas - .45, tr("cpu %d%%   memória %d%%   %d fps")
+                  % (self.aq.cpu * 100, (self.aq.mem or 0) * 100, round(self.fps_real)), cor(.45 - .42 * self.aq.calor, .7, .66))
         if not self.aq.salvou:
             t.txt(1.5, y0 + 1.2 * self.plinhas + 1.1, tr("! não consegui gravar o save"), "#ff6b6b")
         for x, nome, _ in self.BOTOES:
@@ -4154,7 +4166,7 @@ EN.update({
     "%d dia": "%d day", "%d dias": "%d days", ", de %s": ", child of %s", "comida ": "food   ", "humor ": "mood  ",
     "cresce ": "grows  ", "água   ": "water  ", "moedas %d": "coins %d",
     "%s %d°C, umidade %d%%, vento %d km/h": "%s %d°C, humidity %d%%, wind %d km/h", "umidade": "humidity", "um.": "hum.",
-    ": buscando o clima...": ": getting the weather...", "cpu %d%%   memória %d%%": "cpu %d%%   memory %d%%",
+    ": buscando o clima...": ": getting the weather...", "cpu %d%%   memória %d%%   %d fps": "cpu %d%%   memory %d%%   %d fps",
     "! não consegui gravar o save": "! couldn't write the save file",
     "[alimentar]": "[feed]", "[carinho]": "[pet]",
     # terminal e linha de comando
