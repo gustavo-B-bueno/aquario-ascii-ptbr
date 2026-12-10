@@ -25,7 +25,7 @@ import zlib
 from functools import lru_cache
 from pathlib import Path
 
-VERSAO = "1.6.9"                  # suba a cada envio ao GitHub: e o que o atualizador compara
+VERSAO = "1.6.10"                  # suba a cada envio ao GitHub: e o que o atualizador compara
 REPOSITORIO = "gustavo-B-bueno/aquario-ascii-ptbr"
 
 # ----------------------------------------------------------------- idioma
@@ -121,7 +121,7 @@ CONFIG_PADRAO = {"pos": None, "escala": 1.0, "fundo": "transparente",
                  "topo": True, "relogio": True, "tam": None,
                  "pos_relogio": [.5, 0.0], "travado": False,
                  "tema": "recife", "cardume": True, "comida_auto": [], "cidade": None,
-                 "reacoes": None, "fps": 30, "fps_revisto": False, "borda_auto": True, "agua": "salgada", "chao": "areia",
+                 "reacoes": None, "fps": 30, "fps_revisto": False, "borda_auto": True, "letras_nitidas": True, "agua": "salgada", "chao": "areia",
                  "algas": "medias", "tipos_alga": ["fita", "arbusto", "folha"], "efeitos": None,
                  "atualizar_auto": True, "ult_verificacao": 0, "lembretes": None, "atalhos": True,
                  "idioma": None}
@@ -832,6 +832,67 @@ def capturar_tela(x, y, w, h):
         g.DeleteObject(bmp)
         g.DeleteDC(mem)
         u.ReleaseDC(None, tela)
+
+
+_GANCHOS = []                          # mantem vivos os ponteiros usados pelo Tk
+
+
+def letras_sem_suavizacao():
+    """So neste processo: faz o Tk criar fontes sem suavizacao (NONANTIALIASED_QUALITY).
+
+    Com fundo transparente, a suavizacao mistura a borda de cada letra com a
+    cor-chave e desenha um contorno em volta dos peixes, que nenhuma cor-chave
+    resolve em papel de parede com contraste. Troca, na tabela de importacao da
+    DLL do Tk, a CreateFontIndirectW por uma versao que pede letra sem suavizar.
+    Nao mexe em nada do Windows nem dos outros programas.
+    """
+    if not WINDOWS:
+        return False
+    import ctypes
+    from ctypes import wintypes as wt
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.GetModuleHandleW.restype, k32.GetModuleHandleW.argtypes = ctypes.c_void_p, [wt.LPCWSTR]
+    k32.VirtualProtect.argtypes = [ctypes.c_void_p, ctypes.c_size_t, wt.DWORD, ctypes.POINTER(wt.DWORD)]
+    base = next((b for b in map(k32.GetModuleHandleW, ("tk86t.dll", "tcl9tk90.dll", "tk90.dll", "tk86.dll")) if b),
+                None)
+    if not base:
+        return False
+    u32 = lambda a: ctypes.c_uint32.from_address(a).value
+    ptr = ctypes.sizeof(ctypes.c_void_p)
+    nt = base + u32(base + 0x3C)
+    opcional = nt + 24
+    diretorio = opcional + (120 if ctypes.c_uint16.from_address(opcional).value == 0x20b else 104)
+    imp = base + u32(diretorio)
+    while u32(imp + 12):
+        dll = ctypes.string_at(base + u32(imp + 12)).lower()
+        nomes, slots = base + (u32(imp) or u32(imp + 16)), base + u32(imp + 16)
+        imp += 20
+        if dll != b"gdi32.dll":
+            continue
+        i = 0
+        while True:
+            v = ctypes.c_size_t.from_address(nomes + i * ptr).value
+            if not v:
+                return False
+            if not v >> (ptr * 8 - 1) and ctypes.string_at(base + v + 2) == b"CreateFontIndirectW":
+                slot = slots + i * ptr
+                tipo = ctypes.WINFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p)
+                original = tipo(ctypes.c_size_t.from_address(slot).value)
+
+                def criar(logfont):
+                    if logfont:
+                        ctypes.c_ubyte.from_address(logfont + 26).value = 3   # lfQuality
+                    return original(logfont)
+                novo = tipo(criar)
+                velho = wt.DWORD()
+                if not k32.VirtualProtect(slot, ptr, 0x04, ctypes.byref(velho)):
+                    return False
+                ctypes.c_size_t.from_address(slot).value = ctypes.cast(novo, ctypes.c_void_p).value
+                k32.VirtualProtect(slot, ptr, velho.value, ctypes.byref(velho))
+                _GANCHOS.extend((original, novo))
+                return True
+            i += 1
+    return False
 
 
 def tom_medio(bgra, passo=37):
@@ -2789,6 +2850,12 @@ class Janela:
         self.aq = Aquario()
         self.raiz = raiz = tk.Tk()
         raiz.withdraw()
+        self.nitidas = False
+        if self.aq.config["letras_nitidas"]:
+            try:
+                self.nitidas = letras_sem_suavizacao()
+            except (OSError, ValueError, AttributeError):
+                anotar_erro()
         raiz.title(tr("Aquário ASCII"))
         raiz.overrideredirect(True)
         familias = set(tkfont.families(raiz))
@@ -3283,8 +3350,10 @@ class Janela:
             caixa(c, nome, k in cfg["tipos_alga"], lambda k=k: self.alternar_tipo_alga(k))
         c = grupo(g, "Efeitos")
         caixa(c, "Fundo transparente", cfg["fundo"] == "transparente", liga("fundo", "transparente", "agua"))
+        caixa(c, "Letras nítidas, sem contorno (reinicia)", cfg["letras_nitidas"], self.alternar_nitidas,
+              "normal" if WINDOWS else "disabled")
         caixa(c, "Contorno no tom do papel de parede", cfg["borda_auto"], liga("borda_auto"),
-              "normal" if cfg["fundo"] == "transparente" and WINDOWS else "disabled")
+              "normal" if cfg["fundo"] == "transparente" and WINDOWS and not self.nitidas else "disabled")
         c.add_separator()
         for k, nome in EFEITOS.items():
             caixa(c, nome, cfg["efeitos"][k], lambda k=k: self.mudar(
@@ -3610,7 +3679,7 @@ class Janela:
     def ajustar_chave(self):
         cfg = self.aq.config
         nova = CHAVE
-        if WINDOWS and getattr(self, "transparente", False) and cfg["borda_auto"]:
+        if WINDOWS and getattr(self, "transparente", False) and cfg["borda_auto"] and not self.nitidas:
             try:
                 tam, x, y = self.raiz.geometry().split("+")[:3]
                 w, h = (int(v) for v in tam.split("x"))
@@ -3623,9 +3692,14 @@ class Janela:
             if getattr(self, "transparente", False):
                 self.raiz.attributes("-transparentcolor", nova)
 
+    def alternar_nitidas(self):
+        self.aq.config["letras_nitidas"] = not self.aq.config["letras_nitidas"]
+        self.fechar_menu()
+        self.reiniciar()                      # a fonte so muda num processo novo
+
     def reamostrar_fundo(self):
         """Some por um instante para fotografar o que esta atras."""
-        if (not WINDOWS or not self.transparente or not self.aq.config["borda_auto"] or self.oculto
+        if (not WINDOWS or not self.transparente or not self.aq.config["borda_auto"] or self.nitidas or self.oculto
                 or getattr(self, "menu_janela", None) or self.movendo):
             return
         self.raiz.withdraw()
@@ -4464,7 +4538,8 @@ EN.update({
     "Enfeites e brinquedos": "Decorations and toys", "Mover %s com o mouse": "Move the %s with the mouse",
     "Compre na Loja": "Buy them in the Shop", "Chão": "Floor", "Algas": "Plants", "Efeitos": "Effects",
     "Fundo transparente": "Transparent background",
-    "Contorno no tom do papel de parede": "Letter edges match the wallpaper", "Relógio e clima": "Clock and weather", "Mostrar relógio": "Show clock",
+    "Contorno no tom do papel de parede": "Letter edges match the wallpaper",
+    "Letras nítidas, sem contorno (reinicia)": "Crisp letters, no outline (restarts)", "Relógio e clima": "Clock and weather", "Mostrar relógio": "Show clock",
     "Mover com o mouse (clique para soltar)": "Move with the mouse (click to drop)", "Posições prontas": "Preset positions",
     "Em cima": "Top", "No meio": "Middle", "Embaixo": "Bottom", "à esquerda": "left", "no centro": "center",
     "à direita": "right", "Cidade do clima: %s...": "Weather city: %s...", "escolher": "choose",

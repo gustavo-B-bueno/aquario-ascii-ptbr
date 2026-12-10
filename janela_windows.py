@@ -129,6 +129,26 @@ def foto_menu():
     return x, y, w, h, j.menu_janela is None
 
 
+def letras():
+    """Com letras nitidas, um texto preto sobre branco so pode ter as duas cores."""
+    t = j.tk.Toplevel(j.raiz)
+    t.overrideredirect(True)
+    t.attributes("-topmost", True)
+    t.geometry("260x60+300+40")
+    c = j.tk.Canvas(t, bg="#ffffff", highlightthickness=0, bd=0)
+    c.pack(fill="both", expand=True)
+    c.create_text(10, 30, text="><(((°> ~", fill="#000000", font=(j.familia, -30, "bold"), anchor="w")
+    t.update()
+    t.after(200)
+    t.update()
+    dados = aq.capturar_tela(t.winfo_rootx(), t.winfo_rooty(), 260, 60)
+    cores = {dados[i:i + 3] for i in range(0, len(dados), 4)}
+    t.destroy()
+    if j.nitidas and len(cores) > 3:
+        falhas.append("letras ainda suavizadas: %d cores" % len(cores))
+    return j.nitidas, len(cores)
+
+
 def terminar():
     quadros = list(Path(aq.pasta_imagens()).glob("*.gif"))
     resultado["gif_salvo"] = [q.stat().st_size for q in quadros]
@@ -154,6 +174,7 @@ def terminar():
 j.raiz.after(2500, testar)
 j.raiz.after(7000, lambda: medir("menu", menu))
 j.raiz.after(7800, lambda: medir("foto_menu", foto_menu))
+j.raiz.after(8400, lambda: medir("letras", letras))
 j.raiz.after(9000, terminar)
 j.raiz.mainloop()
 print(json.dumps(resultado, indent=2, ensure_ascii=False))
