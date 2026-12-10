@@ -25,7 +25,7 @@ import zlib
 from functools import lru_cache
 from pathlib import Path
 
-VERSAO = "1.6.2"                  # suba a cada envio ao GitHub: e o que o atualizador compara
+VERSAO = "1.6.3"                  # suba a cada envio ao GitHub: e o que o atualizador compara
 REPOSITORIO = "gustavo-B-bueno/aquario-ascii-ptbr"
 
 # ----------------------------------------------------------------- idioma
@@ -121,7 +121,7 @@ CONFIG_PADRAO = {"pos": None, "escala": 1.0, "fundo": "transparente",
                  "topo": True, "relogio": True, "tam": None,
                  "pos_relogio": [.5, 0.0], "travado": False,
                  "tema": "recife", "cardume": True, "comida_auto": [], "cidade": None,
-                 "reacoes": None, "fps": 60, "agua": "salgada", "chao": "areia",
+                 "reacoes": None, "fps": 30, "fps_revisto": False, "agua": "salgada", "chao": "areia",
                  "algas": "medias", "tipos_alga": ["fita", "arbusto", "folha"], "efeitos": None,
                  "atualizar_auto": True, "ult_verificacao": 0, "lembretes": None, "atalhos": True,
                  "idioma": None}
@@ -1124,7 +1124,9 @@ class Aquario:
         c["comida_auto"] = sorted({ler_horario(x) for x in h} - {None})[:12]
         v = c["reacoes"] if isinstance(c["reacoes"], dict) else {}
         c["reacoes"] = {k: v[k] if isinstance(v.get(k), bool) else ligada for k, (_, ligada) in REACOES.items()}
-        c["fps"] = c["fps"] if c["fps"] in (30, 60) else 60
+        c["fps"] = c["fps"] if c["fps"] in (30, 60) else 30
+        if c["fps_revisto"] is not True:   # ate a 1.6.2 o padrao era 60: todos passam a 30 uma vez
+            c["fps"], c["fps_revisto"] = 30, True
         c["atualizar_auto"] = c["atualizar_auto"] is not False
         c["atalhos"] = c["atalhos"] is not False
         c["idioma"] = c["idioma"] if c["idioma"] in ("pt", "en") else None
@@ -3274,7 +3276,7 @@ class Janela:
         for nome, v in (("Pequeno", .8), ("Médio", 1.0), ("Grande", 1.4), ("Enorme", 1.9)):
             escolha(c, nome, cfg["escala"] == v, lambda v=v: self.mudar("escala", v))
         c = grupo(g, "Fluidez")
-        for v, nome in ((60, "Suave, 60 fps"), (30, "Econômica, 30 fps")):
+        for v, nome in ((30, "Leve, 30 fps"), (60, "Suave, 60 fps (PC folgado)")):
             reduzido = tr(" (PC ocupado, usando 30)") if v == 60 and cfg["fps"] == 60 and self.fps == 30 else ""
             escolha(c, tr(nome) + reduzido, cfg["fps"] == v, lambda v=v: self.mudar("fps", v))
         c = grupo(g, "Lembretes")
@@ -4122,7 +4124,7 @@ EN.update({
     "Iniciar com o Windows": "Start with Windows", "Esconder (volta pelo ícone perto do relógio)":
         "Hide (bring it back from the icon by the clock)",
     "Zoom do desenho": "Drawing zoom", "Pequeno": "Small", "Médio": "Medium", "Grande": "Large", "Enorme": "Huge",
-    "Fluidez": "Smoothness", "Suave, 60 fps": "Smooth, 60 fps", "Econômica, 30 fps": "Economy, 30 fps",
+    "Fluidez": "Smoothness", "Suave, 60 fps (PC folgado)": "Smooth, 60 fps (idle PC)", "Leve, 30 fps": "Light, 30 fps",
     " (PC ocupado, usando 30)": " (PC busy, using 30)", "Lembretes": "Reminders", "Novo lembrete...": "New reminder...",
     "Apagar": "Delete", "Comida automática": "Automatic feeding", "Outro horário...": "Another time...",
     "Reações ao PC": "PC reactions", "Atalhos de teclado": "Keyboard shortcuts", "Ligados": "On",

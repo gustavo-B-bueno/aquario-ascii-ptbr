@@ -367,7 +367,7 @@ class Novidades(Base):
         aq.gravar({"peixes": [{}], "config": {"fps": 45, "agua": "lava", "tipos_alga": ["x"], "efeitos": {"raios": 1}}})
         c = aq.Aquario().config
         self.assertEqual((c["fps"], c["agua"], c["tipos_alga"], c["efeitos"]["raios"]),
-                         (60, "salgada", list(aq.TIPOS_ALGA), True))
+                         (30, "salgada", list(aq.TIPOS_ALGA), True))
 
 
 class Atualizacao(Base):
