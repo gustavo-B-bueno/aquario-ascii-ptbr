@@ -34,7 +34,7 @@ def proximo():
         res[nome] = {"quadros": len(marcas), "intervalo_ms": round(st.mean(iv) * 1000, 1),
                      "p95_ms": round(sorted(iv)[int(len(iv) * .95)] * 1000, 1),
                      "redesenho_ms": round(st.mean(redesenho) * 1000, 1), "custo_py_ms": round(j.custo * 1000, 1),
-                     "fps_escolhido": j.fps, "itens": len(r.nametowidget('.') and j.cv.find_all())}
+                     "fps_escolhido": j.fps, "itens": len(j.cv.find_all())}
     if not fila:
         return menu()
     nome, cfg = fila.pop(0)
@@ -55,16 +55,5 @@ def menu():
     res["erro_log"] = (aq.PASTA / "erro.log").read_text("utf-8")[-800:] if (aq.PASTA / "erro.log").exists() else ""
     print(json.dumps(res, indent=1))
     j.sair()
-import cProfile, pstats, io
-perfil = cProfile.Profile()
-fila[:] = []
-a.config.update(fps=60, fundo="transparente", tam=[620, 350]); j.montar()
-def fim():
-    perfil.disable()
-    sio = io.StringIO()
-    pstats.Stats(perfil, stream=sio).sort_stats("tottime").print_stats(28)
-    print(sio.getvalue()[-6000:])
-    menu()
-perfil.enable()
-r.after(6000, fim)
+r.after(500, proximo)
 r.mainloop()
