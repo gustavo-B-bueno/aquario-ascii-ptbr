@@ -25,7 +25,7 @@ import zlib
 from functools import lru_cache
 from pathlib import Path
 
-VERSAO = "1.6.0"                  # suba a cada envio ao GitHub: e o que o atualizador compara
+VERSAO = "1.6.1"                  # suba a cada envio ao GitHub: e o que o atualizador compara
 REPOSITORIO = "gustavo-B-bueno/aquario-ascii-ptbr"
 
 # ----------------------------------------------------------------- idioma
@@ -2015,29 +2015,39 @@ class Aquario:
         fx = self.config["efeitos"]
         doce = self.config["agua"] == "doce"
         tom = (.47 if doce else .55) + .42 * self.calor
+        sec = getattr(r, "secao", lambda nome: None)
+        sec("raios")
         if fx["raios"] and not self.noite and not self.terminal:
             self._raios(r)
+        sec("superficie")
         for i in range(math.ceil(LARGURA)):  # superficie: uma camada atras, outra na frente
             o2 = math.sin(i * .31 - t * 1.25) + .6 * math.sin(i * .13 + t * .7)
             y = .5 + self.nivel + o2 * .12
-            if o2 > .2 and not self.coberto(i + .5, y):
-                r.car(i + .5, y, "~", cor(tom + .03, .6, (.24 + o2 * .05) * luz))
+            mostra = o2 > .2 and not self.coberto(i + .5, y)
+            r.car(i + .5, y, "~" if mostra else "", cor(tom + .03, .6, (.24 + o2 * .05) * luz))
             o = math.sin(i * .45 + t * 1.6) + math.sin(i * .21 - t * 1.1)
             y = .85 + self.nivel + o * .14
             brilho = math.sin(i * 1.7 + t * .9) * math.sin(i * .53 - t * .7) > .8
-            if not self.coberto(i + .5, y):
+            if self.coberto(i + .5, y):
+                r.car(i + .5, y, "", "")
+            else:
                 r.car(i + .5, y, "'" if brilho else "~" if o > -.6 else "-",
                       cor(tom + o * .02, .5 if brilho else .9, (.88 if brilho else .55 + o * .08) * luz))
+        sec("particulas")
         if fx["particulas"] and not self.terminal:
             fundo = max(1.0, CHAO - 2.5 - self.nivel)
             for k, (px, py, v, f) in enumerate(self.particulas[:int(LARGURA * .6)]):
                 y = 2 + self.nivel + (py * fundo + t * .12 * v) % fundo
                 x = (px * LARGURA + math.sin(t * .35 * v + f) * 1.4) % LARGURA
-                if not self.coberto(x, y):
+                if self.coberto(x, y):
+                    r.car(x, y, "", "")
+                else:
                     r.car(x, y, "." if k % 3 else "·", cor(tom, .4, (.30 + .1 * math.sin(t + f)) * luz), .8)
+        sec("chuva")
         for gx, gy in self.gotas:             # a gota continua um pouco dentro da agua
             fundo = gy - .8 - self.nivel
             r.car(gx, gy, "|", cor(.55, .35, (.8 - max(0, fundo) * .3) * luz), .75)
+        sec("epoca")
         self._desenhar_epoca(r, luz)
         if natal:
             for k in range(int(LARGURA / 3)):
@@ -2046,44 +2056,56 @@ class Aquario:
                       cor(.56, .3, .75 * luz), .8)
         linhas = self.linhas_relogio()
         mostra = bool(self.config["relogio"])
+        sec("relogio")
         r.rel_a = (2.5 if mostra else 0) + len(linhas)
         if relogio and (mostra or linhas):
             r.relogio(time.strftime("%H:%M") if mostra else "", t, luz, *self.config["pos_relogio"], linhas, self.coberto)
+        sec("visita")
         if self.visita:
             self._desenhar_visita(r, luz)
+        sec("algas")
         for alga in self.alguns_algas():
             if alga[0] > LARGURA - 1:
                 break
             self._desenhar_alga(r, alga, luz)
+        sec("anel")
         if self.tem("anel"):
             ax, ay = self.anel()
             for k in range(14):
                 a = k * math.pi / 7 + t * .3
                 r.car(ax + math.cos(a) * 1.9, ay + math.sin(a) * 1.25, "o", cor(.13, .9, (.55 + .12 * math.sin(a * 2 + t)) * luz))
+        sec("figuras")
         for arte, x, y, h in self.figuras:
             self._figura(r, arte, x, y, h, .66 * luz)
+        sec("ovo")
         if self.ovo:
             x = 1 + self.ovo["x"] * (LARGURA - 2)
             quase = self.ovo["nasce"] - time.time() < 120
             x += math.sin(t * 12) * .15 if quase else 0
             for i, ch in enumerate("(°)"):
                 r.car(x + (i - 1) * .8, CHAO - .45, ch, cor(self.ovo["matiz"], .6, .78 * luz), 1.1, True)
+        sec("comida")
         for c in self.comida:
             r.car(c["x"], c["y"], c["c"], cor(c["h"], .95, .62 * min(1, c["vida"] / 4)), 1.15, True)
+        sec("bolhas")
         for b in self.bolhas:
             r.car(b[0], b[1], "." if b[3] < .5 else "o" if b[3] < .85 else "O",
                   cor(.53, .8, .72 * luz), .8)
+        sec("ondas")
         for x, y, idade in self.ondas:
             for k in range(16):
                 a = k * math.pi / 8
                 oy = y + math.sin(a) * idade * 4.5
                 if .7 + self.nivel < oy < CHAO:
                     r.car(x + math.cos(a) * idade * 9, oy, ".", cor(.53, .7, .75 * (1 - idade / 1.2)))
+        sec("brilho")
         if self.config["efeitos"]["brilho"] and not self.terminal:
             for p in self.peixes:             # primeiro o brilho de todos, depois os corpos
                 self._desenhar_peixe(r, p, luz, True)
+        sec("peixes")
         for p in self.peixes:
             self._desenhar_peixe(r, p, luz)
+        sec("placa")
         if self.placa:                        # um peixe carrega o lembrete
             p, txt = self.placa["peixe"], "[ %s ]" % self.placa["texto"]
             y = max(1.6, p.y - p.alto(self.terminal) - 1.3)
@@ -2092,7 +2114,9 @@ class Aquario:
         if not self.online:
             p = self.peixes[0]
             self._centrado(r, p.x, max(1.6, p.y - p.alto(self.terminal) - 1.2), tr("[sem internet]"), cor(.0, .9, .65))
+        sec("sujeira")
         self._desenhar_sujeira(r, luz)
+        sec("efeitos")
         for x, y, txt, h, _, _, vida, total in self.efeitos:
             c = cor(h, .95, .25 + .45 * min(1, vida / total * 1.6))
             if len(txt) == 1:
@@ -2100,12 +2124,15 @@ class Aquario:
                     r.car(x, y, txt, c)
             else:
                 self._centrado(r, x, max(1.5, y), txt, c)
+        sec("chao")
         self._desenhar_chao(r, luz, natal)
+        sec("bola")
         if self.tem("bola"):
             b = self.bola
             listra = int(b["giro"] * 1.5) % 2
             r.car(b["x"], b["y"], "O", cor(0.0 if listra else .14, .9, .62 * luz), 1.5, True)
             r.car(b["x"], b["y"], "-" if listra else "|", cor(.55, .2, .95 * luz), .9, True)
+        sec("avisos")
         if self.avisos:
             txt, vida = self.avisos[0]
             self._centrado(r, LARGURA / 2, CHAO * .55, txt, cor(.14, .95, .3 + .4 * min(1, vida * 2)))
@@ -2156,7 +2183,9 @@ class Aquario:
             altura = int(CHAO * .7)
             for j in range(0, altura, 2):         # tracejado: luz, nao chuva
                 x, y = x0 - j * .55, 1.8 + self.nivel + j
-                if 0 < x < LARGURA and not self.coberto(x, y):
+                if not 0 < x < LARGURA or self.coberto(x, y):
+                    r.car(x, y, "", "")
+                else:
                     r.car(x, y, "/", cor(.15, .3, .055 + .065 * forca * (1 - j / altura)), .85)
 
     def _desenhar_alga(self, r, alga, luz):
@@ -2185,8 +2214,7 @@ class Aquario:
                 if ponta and sorteio % 2:
                     pecas += [(-abre - 1, "o"), (abre + 1, "o")]
             for dx, ch in pecas:
-                if not self.coberto(ax + dx, ay):
-                    r.car(ax + dx, ay, ch, c)
+                r.car(ax + dx, ay, "" if self.coberto(ax + dx, ay) else ch, c)
 
     def _desenhar_chao(self, r, luz, natal):
         tipo, doce = self.config["chao"], self.config["agua"] == "doce"
@@ -2377,34 +2405,64 @@ CHAVE = "#02060c"                     # cor que o Windows torna transparente
 PAINEL = "#0b1a2b"
 
 
+# ordem de baixo para cima das secoes do desenho
+CAMADAS = ["raios", "superficie", "particulas", "chuva", "epoca", "relogio", "visita", "algas", "anel",
+           "figuras", "ovo", "comida", "bolhas", "ondas", "brilho", "peixes", "placa", "sujeira",
+           "efeitos", "chao", "bola", "avisos"]
+
+
 class Tela:
-    """Desenha no Canvas reaproveitando os mesmos itens a cada quadro."""
+    """Desenha no Canvas reaproveitando os mesmos itens a cada quadro.
+
+    Cada parte do cenario tem sua propria secao de itens. Assim, quando uma
+    bolha some, so os itens das bolhas mudam: o resto da tela fica quieto e o
+    Tk nao precisa redesenhar o que nao mudou (isso pesava muito no Windows).
+    """
 
     def __init__(self, cv, familia, px, tag="cena"):
         self.cv, self.familia, self.tag = cv, familia, tag
         self.px, self.rel_a = px, 2.5         # rel_a = altura do relogio, em linhas
         self.cw, self.ch = self.px * .56, self.px * 1.08
-        self.itens, self.estado, self.n = [], [], 0
+        self.secoes, self.cresceu = {}, False
+        self.secao("")
+
+    def secao(self, nome):
+        if nome not in self.secoes:
+            self.secoes[nome] = [[], [], 0]   # itens, estado de cada item, quantos usados
+        self.s, self.nome = self.secoes[nome], nome
+
+    def total(self):
+        return sum(len(v[0]) for v in self.secoes.values())
 
     def _por(self, x, y, txt, c, px, negrito, anc):
+        itens, estado, i = self.s
+        self.s[2] += 1
+        if not txt:                           # vazio: guarda o lugar sem mexer no Tk
+            if i == len(itens):
+                itens.append(self.cv.create_text(0, 0, text="", tags=(self.tag, self.tag + ":" + self.nome)))
+                estado.append((0, 0, "", "", None, "center"))
+                self.cresceu = True
+            elif estado[i][2]:
+                self.cv.itemconfigure(itens[i], text="")
+                estado[i] = estado[i][:2] + ("",) + estado[i][3:]
+            return
         fonte = (self.familia, -max(6, round(px)), "bold" if negrito else "normal")
         x, y = round(x), round(y)
         novo = (x, y, txt, c, fonte, anc)
-        i = self.n
-        self.n += 1
-        if i == len(self.itens):
-            self.itens.append(self.cv.create_text(x, y, text=txt, fill=c, font=fonte, anchor=anc,
-                                                  tags=self.tag))
-            self.estado.append(novo)
+        if i == len(itens):
+            itens.append(self.cv.create_text(x, y, text=txt, fill=c, font=fonte, anchor=anc,
+                                             tags=(self.tag, self.tag + ":" + self.nome)))
+            estado.append(novo)
+            self.cresceu = True
             return
-        velho, item = self.estado[i], self.itens[i]
+        velho, item = estado[i], itens[i]
         if novo == velho:
             return
         if velho[:2] != novo[:2]:
             self.cv.coords(item, x, y)
         if velho[2:] != novo[2:]:
             self.cv.itemconfigure(item, text=txt, fill=c, font=fonte, anchor=anc)
-        self.estado[i] = novo
+        estado[i] = novo
 
     def car(self, x, y, ch, c, tam=1.0, negrito=False):
         self._por(x * self.cw, y * self.ch, ch, c, self.px * tam, negrito, "center")
@@ -2426,24 +2484,31 @@ class Tela:
         for k, d in enumerate(hhmm):
             if d == ":":
                 for y in (.6, 1.8):
-                    if not coberto(x0 + 9.5, y0 + y):
-                        self.car(x0 + 9.5, y0 + y, "•", cor(.55, .3, .8 * luz))
+                    self.car(x0 + 9.5, y0 + y, "" if coberto(x0 + 9.5, y0 + y) else "•", cor(.55, .3, .8 * luz))
                 continue
             px = x0 + (0, 4.6, 0, 11.4, 16)[k]
             for i, b in enumerate(DIGITOS[d]):
                 if b == "1":
                     cx = px + i % 3 * 1.2
                     if coberto(cx, y0 + i // 3 * .62):
+                        self.car(cx, 0, "", "")   # escondido: guarda o lugar
                         continue
                     self.car(cx, y0 + i // 3 * .62, "•",
                              cor((cx - x0) / 35 + .27 - t * .02, .75, .68 * luz))
 
     def fim(self):
-        for i in range(self.n, len(self.itens)):
-            if self.estado[i][2]:
-                self.cv.itemconfigure(self.itens[i], text="")
-                self.estado[i] = self.estado[i][:2] + ("",) + self.estado[i][3:]
-        self.n = 0
+        for itens, estado, n in self.secoes.values():
+            for i in range(n, len(itens)):
+                if estado[i][2]:
+                    self.cv.itemconfigure(itens[i], text="")
+                    estado[i] = estado[i][:2] + ("",) + estado[i][3:]
+        for v in self.secoes.values():
+            v[2] = 0
+        if self.cresceu:                      # itens novos nascem por cima: reordena as camadas
+            self.cresceu = False
+            for nome in sorted(self.secoes, key=lambda k: CAMADAS.index(k) if k in CAMADAS else -1):
+                self.cv.tag_raise(self.tag + ":" + nome)
+        self.secao("")
 
 
 class Win32:
@@ -3034,7 +3099,9 @@ class Janela:
                              state="normal" if pode and aq.moedas >= valor else "disabled")
 
         solto = "disabled" if cfg["travado"] else "normal"
-        m = grupo(self.raiz)
+        if getattr(self, "menu_aberto", None):  # o menu anterior e seus submenus vao embora
+            self.menu_aberto.destroy()
+        m = self.menu_aberto = grupo(self.raiz)
         m.add_command(label="><> %s, %s" % (p.nome, FASES[p.fase][1]), state="disabled")
         m.add_separator()
 
@@ -3438,7 +3505,7 @@ class Janela:
             self.info()
         self.tela.fim()
         self.ui.fim()
-        itens = len(self.tela.itens), len(self.ui.itens)
+        itens = self.tela.total(), self.ui.total()
         if painel and itens != self.ordem:    # painel e botoes na frente dos peixes
             self.ordem = itens
             self.cv.tag_raise("ui")
