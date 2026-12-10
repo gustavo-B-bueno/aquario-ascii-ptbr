@@ -25,7 +25,7 @@ import zlib
 from functools import lru_cache
 from pathlib import Path
 
-VERSAO = "1.6.3"                  # suba a cada envio ao GitHub: e o que o atualizador compara
+VERSAO = "1.6.4"                  # suba a cada envio ao GitHub: e o que o atualizador compara
 REPOSITORIO = "gustavo-B-bueno/aquario-ascii-ptbr"
 
 # ----------------------------------------------------------------- idioma
@@ -3846,11 +3846,28 @@ class Janela:
             titulo += tr(", de %s") % p.pais
         t.txt(1.5, y0 + .75, titulo, cor(p.matiz, .9, .7))
         t.txt(col - 2 - len(idade), y0 + .75, idade, "#7f9bb8")
-        t.txt(1.5, y0 + 1.95, tr("comida ") + barra(p.saciedade), cor(.1, .85, .68))
-        t.txt(20.5, y0 + 1.95, tr("humor ") + barra(p.humor), cor(.9, .85, .68))
-        t.txt(1.5, y0 + 3.15, tr("cresce ") + barra(p.progresso(), int(col) - 11), cor(.35, .7, .62))
-        t.txt(1.5, y0 + 4.35, tr("água   ") + barra(100 - self.aq.sujeira), cor(.53, .8, .66))
-        t.txt(20.5, y0 + 4.35, tr("moedas %d") % self.aq.moedas, cor(.13, .9, .65))
+        # grade de duas colunas: rotulo | barra | porcentagem, tudo alinhado
+        rotulos = [tr(x) for x in ("comida", "humor", "água", "cresce", "moedas")]
+        lr = max(map(len, rotulos)) + 1
+        pct = 5 if (col - 3 - 2 * (lr + 5) - 3) / 2 >= 4 else 0   # aquario estreito: sem as porcentagens
+        n = int(max(3, min(10, (col - 3 - 2 * (lr + pct) - 3) / 2)))
+        x2 = 1.5 + lr + n + pct + 3                   # onde comeca a segunda coluna
+        apagado = "#7f9bb8"
+
+        def medidor(x, y, nome, v, matiz, largura=n):
+            baixo = v < 25 and nome != "cresce"
+            t.txt(x, y, tr(nome), apagado)
+            t.txt(x + lr, y, barra(v, largura).replace("#", "█").replace("-", "░"),
+                  "#ff8f6b" if baixo else cor(matiz, .8, .62))
+            if pct:
+                t.txt(x + lr + largura + 1, y, "%3d%%" % limitar(v, 0, 100), "#ff8f6b" if baixo else cor(matiz, .5, .78))
+
+        medidor(1.5, y0 + 1.95, "comida", p.saciedade, .1)
+        medidor(x2, y0 + 1.95, "humor", p.humor, .9)
+        medidor(1.5, y0 + 3.15, "água", 100 - self.aq.sujeira, .53)
+        t.txt(x2, y0 + 3.15, tr("moedas"), apagado)
+        t.txt(x2 + lr, y0 + 3.15, "$%d" % self.aq.moedas, cor(.13, .9, .65))
+        medidor(1.5, y0 + 4.35, "cresce", p.progresso(), .35, int(x2 - 1.5 + n))
         if self.aq.config["cidade"]:
             c, nome = self.aq.clima.atual(), self.aq.config["cidade"]["nome"]
             linha = tr("%s %d°C, umidade %d%%, vento %d km/h") % ((nome,) + c) if c else nome + tr(": buscando o clima...")
@@ -3858,7 +3875,7 @@ class Janela:
                 linha = linha.replace(tr("umidade"), tr("um.")).replace(" km/h", "")[:int(col) - 3]
             t.txt(1.5, y0 + 5.55, linha, "#a9c8e2")
         if self.aq.cpu is not None:
-            t.txt(1.5, y0 + 1.2 * self.plinhas - .45, tr("cpu %d%%   memória %d%%   %d fps")
+            t.txt(1.5, y0 + 1.2 * self.plinhas - .45, tr("cpu %d%%  ·  memória %d%%  ·  %d fps")
                   % (self.aq.cpu * 100, (self.aq.mem or 0) * 100, round(self.fps_real)), cor(.45 - .42 * self.aq.calor, .7, .66))
         if not self.aq.salvou:
             t.txt(1.5, y0 + 1.2 * self.plinhas + 1.1, tr("! não consegui gravar o save"), "#ff6b6b")
@@ -4165,10 +4182,10 @@ EN.update({
         "When? Type the minutes (e.g. 90)\nor a time of day (e.g. 14:30).",
     "Não entendi o horário.": "I didn't understand the time.",
     # painel
-    "%d dia": "%d day", "%d dias": "%d days", ", de %s": ", child of %s", "comida ": "food   ", "humor ": "mood  ",
-    "cresce ": "grows  ", "água   ": "water  ", "moedas %d": "coins %d",
+    "%d dia": "%d day", "%d dias": "%d days", ", de %s": ", child of %s", "comida": "food", "humor": "mood",
+    "cresce": "growth", "água": "water", "moedas": "coins",
     "%s %d°C, umidade %d%%, vento %d km/h": "%s %d°C, humidity %d%%, wind %d km/h", "umidade": "humidity", "um.": "hum.",
-    ": buscando o clima...": ": getting the weather...", "cpu %d%%   memória %d%%   %d fps": "cpu %d%%   memory %d%%   %d fps",
+    ": buscando o clima...": ": getting the weather...", "cpu %d%%  ·  memória %d%%  ·  %d fps": "cpu %d%%  ·  memory %d%%  ·  %d fps",
     "! não consegui gravar o save": "! couldn't write the save file",
     "[alimentar]": "[feed]", "[carinho]": "[pet]",
     # terminal e linha de comando
