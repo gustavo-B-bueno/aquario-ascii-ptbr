@@ -3377,6 +3377,8 @@ class Janela:
             if not self.menu_abrir(len(self.menu_colunas) - 1, i):
                 break
         self.menu_posicionar()
+        j.attributes("-topmost", True)    # o aquario pode ter subido por cima ao mudar de camada
+        j.lift()
         j.focus_force()
 
     def menu_coluna(self, menu, nivel, topo=0):
