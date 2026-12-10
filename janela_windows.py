@@ -94,10 +94,11 @@ def acha(menu, *nomes):
 
 def menu():
     """O menu novo: abre dois niveis, marca uma opcao e precisa continuar aberto."""
-    j.menu(type("Clique", (), {"x": 0, "y": 0, "x_root": 150, "y_root": 120})())
+    baixo = j.raiz.winfo_screenheight() - 120  # perto da barra de tarefas, como no PC do usuario
+    j.menu(type("Clique", (), {"x": 0, "y": 0, "x_root": 150, "y_root": baixo})())
+    antes_xy = j.menu_colunas[0][3]
     j.menu_abrir(0, acha(j.menu_raiz, "Aquário", "Aquarium"))
     j.menu_abrir(1, acha(j.menu_colunas[1][0], "Efeitos", "Effects"))
-    j.menu_posicionar()
     efeitos = j.menu_colunas[2][0]
     i = acha(efeitos, "Bolhas", "Bubbles")
     antes = efeitos.itens[i][1]
@@ -106,14 +107,19 @@ def menu():
         falhas.append("menu fechou depois do clique")
         return antes
     j.menu_janela.update()
-    return antes, j.menu_colunas[2][0].itens[i][1], j.menu_janela.winfo_geometry()
+    depois_xy = j.menu_colunas[0][3]
+    if antes_xy != depois_xy:
+        falhas.append("menu principal mudou de lugar: %s -> %s" % (antes_xy, depois_xy))
+    return antes, j.menu_colunas[2][0].itens[i][1], antes_xy, depois_xy, [c[3] for c in j.menu_colunas]
 
 
 def foto_menu():
-    jm = j.menu_janela
-    if jm is None:
+    if j.menu_janela is None:
         return falhas.append("menu sumiu sozinho")
-    x, y, w, h = jm.winfo_rootx(), jm.winfo_rooty(), jm.winfo_width(), jm.winfo_height()
+    caixas = [(q.winfo_rootx(), q.winfo_rooty(), q.winfo_width(), q.winfo_height()) for q in j.menu_janelas]
+    x, y = min(c[0] for c in caixas), min(c[1] for c in caixas)
+    w = max(c[0] + c[2] for c in caixas) - x
+    h = max(c[1] + c[3] for c in caixas) - y
     (SAIDA / "menu.png").write_bytes(aq.fazer_png(w, h, aq.capturar_tela(x, y, w, h)))
     j.fechar_menu()
     return x, y, w, h, j.menu_janela is None

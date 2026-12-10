@@ -25,7 +25,7 @@ import zlib
 from functools import lru_cache
 from pathlib import Path
 
-VERSAO = "1.6.5"                  # suba a cada envio ao GitHub: e o que o atualizador compara
+VERSAO = "1.6.6"                  # suba a cada envio ao GitHub: e o que o atualizador compara
 REPOSITORIO = "gustavo-B-bueno/aquario-ascii-ptbr"
 
 # ----------------------------------------------------------------- idioma
@@ -3355,42 +3355,45 @@ class Janela:
 
     # -- o menu desenhado: colunas lado a lado, uma por nivel aberto
     def desenhar_menu(self, m, x, y, caminho=None):
-        tk = self.tk
-        j = getattr(self, "menu_janela", None)
-        if caminho is None or not j:
+        """Cada nivel e uma janelinha propria: a de cima nunca sai do lugar."""
+        if caminho is None or not getattr(self, "menu_janela", None):
             self.fechar_menu()
-            j = self.menu_janela = tk.Toplevel(self.raiz)
-            j.overrideredirect(True)
-            j.attributes("-topmost", True)
-            j.configure(bg="#2b6a96")
-            j.bind("<Escape>", lambda e: self.fechar_menu())
-            j.bind("<FocusOut>", lambda e: None if WINDOWS else self.raiz.after(150, self.menu_sem_foco))
-            self.menu_xy, self.menu_viu_foco = (x, y), False
+            self.menu_janelas, self.menu_xy, self.menu_viu_foco = [], (x, y), False
             if WINDOWS and not getattr(self, "menu_vigiando", False):
                 self.menu_vigiando = True
                 self.raiz.after(200, self.vigiar_menu)
-        for w in j.winfo_children():
-            w.destroy()
         self.menu_raiz, self.menu_colunas, self.menu_caminho = m, [], []
         self.menu_coluna(m, 0)
         for i in caminho or []:
             if not self.menu_abrir(len(self.menu_colunas) - 1, i):
                 break
-        self.menu_posicionar()
-        j.attributes("-topmost", True)    # o aquario pode ter subido por cima ao mudar de camada
-        j.lift()
-        j.focus_force()
+        self.menu_fechar_janelas(len(self.menu_colunas))
+        self.menu_janela = self.menu_janelas[0]
+        self.menu_janela.focus_force()
 
-    def menu_coluna(self, menu, nivel, topo=0):
+    def menu_coluna(self, menu, nivel):
         tk, fonte = self.tk, (self.familia, 10)
-        col = tk.Frame(self.menu_janela, bg=PAINEL, padx=2, pady=3)
-        col.pack(side="left", anchor="n", padx=(0 if nivel else 1, 1), pady=(1 + topo, 1))
+        if nivel < len(self.menu_janelas):        # reaproveita a janela: sem piscar
+            j = self.menu_janelas[nivel]
+            for w in j.winfo_children():
+                w.destroy()
+        else:
+            j = tk.Toplevel(self.raiz)
+            j.overrideredirect(True)
+            j.attributes("-topmost", True)        # antes de posicionar: depois o Windows ignora a posicao
+            j.configure(bg="#2b6a96")
+            j.bind("<Escape>", lambda e: self.fechar_menu())
+            j.bind("<FocusOut>", lambda e: None if WINDOWS else self.raiz.after(150, self.menu_sem_foco))
+            self.menu_janelas.append(j)
+        col = tk.Frame(j, bg=PAINEL, padx=2, pady=3)
+        col.pack(padx=1, pady=1)
         largura = max([len(x[1]) for x in menu.itens] + [10]) + 3
-        linhas = []
+        linhas, alturas = [], []
         for i, (tipo, texto, alvo, estado, _) in enumerate(menu.itens):
             if tipo == "linha":
                 tk.Frame(col, bg="#25435e", height=1).pack(fill="x", padx=6, pady=3)
                 linhas.append(None)
+                alturas.append(7)
                 continue
             if tipo == "grupo":
                 texto = texto.ljust(largura - 2) + "›"
@@ -3399,11 +3402,35 @@ class Janela:
                          bg=PAINEL, fg="#cfe6f7" if ativo else "#5f7f9a", cursor="hand2" if ativo else "")
             w.pack(fill="x")
             linhas.append(w)
+            alturas.append(w.winfo_reqheight())
             if ativo:
                 w.bind("<Enter>", lambda e, n=nivel, i=i: self.menu_passou(n, i))
                 w.bind("<Leave>", lambda e, n=nivel, i=i: self.menu_pintar(n, i))
                 w.bind("<ButtonRelease-1>", lambda e, n=nivel, i=i: self.menu_clicou(n, i))
-        self.menu_colunas.append((menu, col, linhas, topo))
+        j.update_idletasks()
+        w, h = j.winfo_reqwidth(), j.winfo_reqheight()
+        sw, sh = j.winfo_screenwidth(), j.winfo_screenheight()
+        if nivel == 0:
+            x, y = self.menu_xy
+            x = max(0, min(x, sw - w - 2))
+        else:                                     # ao lado da opcao que abriu este submenu
+            px, py, pw, _ = self.menu_colunas[nivel - 1][3]
+            i = self.menu_caminho[nivel - 1]
+            y = py + 4 + sum(self.menu_colunas[nivel - 1][4][:i]) - 4
+            x = px + pw - 2 if px + pw - 2 + w <= sw else max(0, px - w + 2)
+        y = max(0, min(y, sh - h - 2))
+        if nivel == 0:
+            self.menu_xy = (x, y)                 # dai em diante, o menu principal fica parado
+        j.geometry("%dx%d+%d+%d" % (w, h, x, y))
+        if j.winfo_ismapped():                    # o aquario pode ter subido por cima ao mudar de camada
+            j.attributes("-topmost", True)
+            j.lift()
+        self.menu_colunas.append((menu, col, linhas, (x, y, w, h), alturas))
+
+    def menu_fechar_janelas(self, n):
+        for j in self.menu_janelas[n:]:
+            j.destroy()
+        del self.menu_janelas[n:]
 
     def menu_pintar(self, nivel, i, luz=False):
         if nivel >= len(self.menu_colunas):
@@ -3424,36 +3451,34 @@ class Janela:
 
     def menu_abrir_se_ainda(self, nivel, i):
         self.menu_espera = None
+        if not getattr(self, "menu_janela", None) or nivel >= len(self.menu_colunas):
+            return
         x, y = self.raiz.winfo_pointerx(), self.raiz.winfo_pointery()
-        w = self.menu_colunas[nivel][2][i] if nivel < len(self.menu_colunas) else None
+        w = self.menu_colunas[nivel][2][i]
         if w and w.winfo_exists() and w.winfo_containing(x, y) is w:
             self.menu_abrir(nivel, i)
-            self.menu_posicionar()
 
     def menu_abrir(self, nivel, i):
         """Abre o submenu i da coluna nivel, fechando as colunas mais fundas."""
-        menu, col, linhas, topo = self.menu_colunas[nivel]
+        menu = self.menu_colunas[nivel][0]
         if i >= len(menu.itens) or menu.itens[i][0] != "grupo" or menu.itens[i][3] == "disabled":
             return False
         if self.menu_caminho[nivel:nivel + 1] == [i] and len(self.menu_colunas) > nivel + 1:
             return True
-        for _, c, _, _ in self.menu_colunas[nivel + 1:]:
-            c.destroy()
         del self.menu_colunas[nivel + 1:]
         antigos = self.menu_caminho[nivel:]
         self.menu_caminho[nivel:] = [i]
         for k in antigos[:1]:
             self.menu_pintar(nivel, k)
-        self.menu_janela.update_idletasks()
-        self.menu_coluna(menu.itens[i][2], nivel + 1, topo + linhas[i].winfo_y())
+        self.menu_coluna(menu.itens[i][2], nivel + 1)
+        self.menu_fechar_janelas(nivel + 2)
         self.menu_pintar(nivel, i)
         return True
 
     def menu_clicou(self, nivel, i):
         tipo, texto, alvo, estado, fecha = self.menu_colunas[nivel][0].itens[i]
         if tipo == "grupo":
-            self.menu_abrir(nivel, i)
-            return self.menu_posicionar()
+            return self.menu_abrir(nivel, i)
         if fecha or texto.rstrip().endswith("...") or "mouse" in texto:
             self.fechar_menu()            # caixas de dialogo e o mouse precisam da tela livre
             return alvo()
@@ -3467,17 +3492,13 @@ class Janela:
                 self.menu(None, caminho)  # redesenha com as marcas novas, no mesmo lugar
 
     def menu_posicionar(self):
-        j = self.menu_janela
-        j.update_idletasks()
-        w, h = j.winfo_reqwidth(), j.winfo_reqheight()
-        x0, y0 = self.menu_xy
-        x = max(0, min(x0, j.winfo_screenwidth() - w - 2))
-        y = max(0, min(y0, j.winfo_screenheight() - h - 2))
-        j.geometry("%dx%d+%d+%d" % (w, h, x, y))
+        pass                              # cada coluna ja se posiciona ao abrir
 
     def menu_sem_foco(self):
-        j = getattr(self, "menu_janela", None)
-        if j and j.focus_get() is None:
+        if not getattr(self, "menu_janela", None):
+            return
+        f = self.raiz.focus_get()
+        if f is None or not any(str(f).startswith(str(j)) for j in self.menu_janelas):
             self.fechar_menu()
 
     def vigiar_menu(self):
@@ -3494,10 +3515,8 @@ class Janela:
             self.fechar_menu()
 
     def fechar_menu(self):
-        j = getattr(self, "menu_janela", None)
         self.menu_janela = None
-        if j:
-            j.destroy()
+        self.menu_fechar_janelas(0) if hasattr(self, "menu_janelas") else None
 
     def tamanho_padrao(self):
         self.aq.config.update(tam=None, escala=1.0)
