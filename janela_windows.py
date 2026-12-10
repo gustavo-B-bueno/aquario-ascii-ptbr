@@ -139,6 +139,7 @@ def terminar():
     if resultado["erro_log"]:
         falhas.append("erro_log")
     lento = aq.PASTA / "lentidao.log"
+    resultado["chave"] = (j.chave, j.transparente)
     resultado["lentidao"] = lento.read_text("utf-8")[-1500:] if lento.exists() else ""
     resultado["falhas"] = falhas
     (SAIDA / "resultado.json").write_text(json.dumps(resultado, indent=2, ensure_ascii=False), "utf-8")

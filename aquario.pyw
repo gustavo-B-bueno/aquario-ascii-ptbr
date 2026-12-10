@@ -25,7 +25,7 @@ import zlib
 from functools import lru_cache
 from pathlib import Path
 
-VERSAO = "1.6.8"                  # suba a cada envio ao GitHub: e o que o atualizador compara
+VERSAO = "1.6.9"                  # suba a cada envio ao GitHub: e o que o atualizador compara
 REPOSITORIO = "gustavo-B-bueno/aquario-ascii-ptbr"
 
 # ----------------------------------------------------------------- idioma
@@ -121,7 +121,7 @@ CONFIG_PADRAO = {"pos": None, "escala": 1.0, "fundo": "transparente",
                  "topo": True, "relogio": True, "tam": None,
                  "pos_relogio": [.5, 0.0], "travado": False,
                  "tema": "recife", "cardume": True, "comida_auto": [], "cidade": None,
-                 "reacoes": None, "fps": 30, "fps_revisto": False, "agua": "salgada", "chao": "areia",
+                 "reacoes": None, "fps": 30, "fps_revisto": False, "borda_auto": True, "agua": "salgada", "chao": "areia",
                  "algas": "medias", "tipos_alga": ["fita", "arbusto", "folha"], "efeitos": None,
                  "atualizar_auto": True, "ult_verificacao": 0, "lembretes": None, "atalhos": True,
                  "idioma": None}
@@ -832,6 +832,31 @@ def capturar_tela(x, y, w, h):
         g.DeleteObject(bmp)
         g.DeleteDC(mem)
         u.ReleaseDC(None, tela)
+
+
+def tom_medio(bgra, passo=37):
+    """Cor media de uma captura BGRA, ja como cor-chave de transparencia.
+    O Windows suaviza as letras misturando-as com a cor-chave; se ela for
+    parecida com o papel de parede, essa mistura some (antes era um contorno escuro)."""
+    n = len(bgra) // 4
+    idx = range(0, n, passo) if n > passo else range(n)
+    soma = [0, 0, 0]
+    for i in idx:
+        for c in range(3):
+            soma[c] += bgra[i * 4 + c]
+    b, g, r = (round(v / max(1, len(idx))) for v in soma)
+    # bits incomuns: evita que alguma cor do proprio desenho caia exatamente na chave
+    return "#%02x%02x%02x" % (r | 1, g & 0xfe | (0 if g else 2), b | 1)
+
+
+def papel_de_parede_mudou(antes=[None]):
+    """O Windows regrava este arquivo a cada troca de papel de parede (inclusive na apresentacao)."""
+    try:
+        t = (Path(os.environ.get("APPDATA", "")) / "Microsoft/Windows/Themes/TranscodedWallpaper").stat().st_mtime
+    except OSError:
+        return False
+    mudou, antes[0] = antes[0] is not None and t != antes[0], t
+    return mudou
 
 
 def pasta_imagens():
@@ -2770,6 +2795,7 @@ class Janela:
         self.familia = next((f for f in ("Cascadia Mono", "Consolas", "Menlo", "DejaVu Sans Mono")
                              if f in familias), "Courier")
         self.dpi = limitar(raiz.winfo_fpixels("1i") / 96, 1, 3)
+        self.chave = CHAVE
         self.cv = tk.Canvas(raiz, highlightthickness=0, bd=0, bg=CHAVE)
         self.cv.pack(fill="both", expand=True)
         self.cv.bind("<ButtonPress-1>", self.apertou)
@@ -2819,6 +2845,8 @@ class Janela:
             except (OSError, AttributeError):
                 anotar_erro()
         self.montar()
+        self.ajustar_chave()                  # ainda escondida: a captura pega so o papel de parede
+        papel_de_parede_mudou()
         raiz.deiconify()
         self.camada()
         self.ultimo = self.prox_quadro = time.perf_counter()
@@ -2837,7 +2865,8 @@ class Janela:
         transparente = cfg["fundo"] == "transparente"
         if transparente:
             try:
-                self.raiz.attributes("-transparentcolor", CHAVE)
+                self.raiz.attributes("-transparentcolor", self.chave)
+                self.cv.configure(bg=self.chave)
             except self.tk.TclError:          # so existe no Windows
                 transparente = False
         elif WINDOWS:
@@ -3149,8 +3178,9 @@ class Janela:
         def item(menu, texto, acao, estado="normal", fecha=False):
             menu.add_command(label="    " + tr(texto), command=acao, state=estado, fecha=fecha)
 
-        def caixa(menu, texto, ligado, acao):
-            menu.add_command(label=("[x] " if ligado else "[ ] ") + tr(texto), command=acao or (lambda: None))
+        def caixa(menu, texto, ligado, acao, estado="normal"):
+            menu.add_command(label=("[x] " if ligado else "[ ] ") + tr(texto), command=acao or (lambda: None),
+                             state=estado)
 
         def escolha(menu, texto, atual, acao):
             menu.add_command(label=("(o) " if atual else "( ) ") + tr(texto), command=acao)
@@ -3253,6 +3283,8 @@ class Janela:
             caixa(c, nome, k in cfg["tipos_alga"], lambda k=k: self.alternar_tipo_alga(k))
         c = grupo(g, "Efeitos")
         caixa(c, "Fundo transparente", cfg["fundo"] == "transparente", liga("fundo", "transparente", "agua"))
+        caixa(c, "Contorno no tom do papel de parede", cfg["borda_auto"], liga("borda_auto"),
+              "normal" if cfg["fundo"] == "transparente" and WINDOWS else "disabled")
         c.add_separator()
         for k, nome in EFEITOS.items():
             caixa(c, nome, cfg["efeitos"][k], lambda k=k: self.mudar(
@@ -3574,6 +3606,36 @@ class Janela:
         if tipos:                             # pelo menos um tipo fica
             self.mudar("tipos_alga", [t for t in TIPOS_ALGA if t in tipos])
 
+    # -- contorno das letras no tom do papel de parede
+    def ajustar_chave(self):
+        cfg = self.aq.config
+        nova = CHAVE
+        if WINDOWS and getattr(self, "transparente", False) and cfg["borda_auto"]:
+            try:
+                tam, x, y = self.raiz.geometry().split("+")[:3]
+                w, h = (int(v) for v in tam.split("x"))
+                nova = tom_medio(capturar_tela(int(x), int(y), w, h))
+            except (OSError, ValueError, AttributeError):
+                anotar_erro()
+        if nova != self.chave:
+            self.chave = nova
+            self.cv.configure(bg=nova)
+            if getattr(self, "transparente", False):
+                self.raiz.attributes("-transparentcolor", nova)
+
+    def reamostrar_fundo(self):
+        """Some por um instante para fotografar o que esta atras."""
+        if (not WINDOWS or not self.transparente or not self.aq.config["borda_auto"] or self.oculto
+                or getattr(self, "menu_janela", None) or self.movendo):
+            return
+        self.raiz.withdraw()
+
+        def volta():
+            self.ajustar_chave()
+            self.raiz.deiconify()
+            self.camada()
+        self.raiz.after(150, volta)
+
     def mudar(self, chave, valor):
         if chave == "escala":                 # o zoom muda o desenho, nao a janela
             self.guardar_tamanho()
@@ -3584,6 +3646,8 @@ class Janela:
             self.fps, self.custo = valor, 0.0
         if chave in ("escala", "fundo", "agua"):
             self.montar()
+        if chave in ("fundo", "borda_auto"):
+            self.reamostrar_fundo() if self.aq.config["borda_auto"] else self.ajustar_chave()
         self.camada()
         self.aq.salvar()
 
@@ -3738,6 +3802,8 @@ class Janela:
             self.cuidar_atualizacao()
             self.visibilidade()
             self.conferir_download()
+            if papel_de_parede_mudou():
+                self.reamostrar_fundo()
             self.marcar("a cada 2s")
         self.rapido += dt
         if self.rapido > .25 and not self.aq.config["topo"] and not self.oculto:
@@ -4397,7 +4463,8 @@ EN.update({
     ", já é seu": ", already yours", "Aquário": "Aquarium", "Tema": "Theme", "Mais temas na Loja": "More themes in the Shop",
     "Enfeites e brinquedos": "Decorations and toys", "Mover %s com o mouse": "Move the %s with the mouse",
     "Compre na Loja": "Buy them in the Shop", "Chão": "Floor", "Algas": "Plants", "Efeitos": "Effects",
-    "Fundo transparente": "Transparent background", "Relógio e clima": "Clock and weather", "Mostrar relógio": "Show clock",
+    "Fundo transparente": "Transparent background",
+    "Contorno no tom do papel de parede": "Letter edges match the wallpaper", "Relógio e clima": "Clock and weather", "Mostrar relógio": "Show clock",
     "Mover com o mouse (clique para soltar)": "Move with the mouse (click to drop)", "Posições prontas": "Preset positions",
     "Em cima": "Top", "No meio": "Middle", "Embaixo": "Bottom", "à esquerda": "left", "no centro": "center",
     "à direita": "right", "Cidade do clima: %s...": "Weather city: %s...", "escolher": "choose",
