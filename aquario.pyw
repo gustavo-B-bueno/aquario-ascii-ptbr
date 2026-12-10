@@ -2759,7 +2759,8 @@ class Janela:
         self.cv.bind("<ButtonRelease-1>", self.soltou)
         self.cv.bind("<Button-3>", lambda e: self.fechar_menu() if getattr(self, "menu_janela", None) else self.menu(e))
         self.cv.bind("<Motion>", self.seta)
-        raiz.report_callback_exception = lambda *e: anotar_erro()
+        raiz.report_callback_exception = lambda tipo, erro, *r: (
+            None if "application has been destroyed" in str(erro) else anotar_erro())   # fechando: ignora
         raiz.protocol("WM_DELETE_WINDOW", self.sair)
         self.arrasto, self.foco, self.oculto = None, self.aq.peixes[0], False
         self.mouse_dentro, self.novo_ret, self.seta_atual = False, None, ""
