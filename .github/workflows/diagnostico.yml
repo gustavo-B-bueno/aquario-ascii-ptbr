@@ -1,0 +1,14 @@
+name: Diagnóstico
+on:
+  push:
+    branches: [diagnostico]
+jobs:
+  medir:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python diagnostico.py
+        timeout-minutes: 5
