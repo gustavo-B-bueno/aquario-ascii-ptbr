@@ -17,12 +17,11 @@ for _ in range(5):
     a.novo("comum") if hasattr(a, "novo") else None
 j.montar()
 pular = set()
-_por = aq.Tela._por
-def por(self, *a, **k):
-    if self.nome in pular:
-        return
-    return _por(self, *a, **k)
-aq.Tela._por = por
+for metodo in ("car", "car_fixo", "txt"):
+    def embrulho(self, *a, _f=getattr(aq.Tela, metodo), **k):
+        if self.nome not in pular:
+            return _f(self, *a, **k)
+    setattr(aq.Tela, metodo, embrulho)
 
 def medir(nome, n=120):
     for c in j.tela.secoes.values():          # some com o que ficou da variante anterior
