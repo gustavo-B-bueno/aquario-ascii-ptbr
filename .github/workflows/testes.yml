@@ -27,6 +27,8 @@ jobs:
           python-version: "3.12"
       - name: Abre o aquário de verdade por alguns segundos
         run: python janela_windows.py
+      - name: Mede o custo de cada camada
+        run: python bench_windows.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
