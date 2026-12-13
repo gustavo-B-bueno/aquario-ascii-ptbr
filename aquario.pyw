@@ -25,7 +25,7 @@ import zlib
 from functools import lru_cache
 from pathlib import Path
 
-VERSAO = "1.6.10"                  # suba a cada envio ao GitHub: e o que o atualizador compara
+VERSAO = "1.6.11"                  # suba a cada envio ao GitHub: e o que o atualizador compara
 REPOSITORIO = "gustavo-B-bueno/aquario-ascii-ptbr"
 
 # ----------------------------------------------------------------- idioma
@@ -1740,7 +1740,7 @@ class Aquario:
         if self.placa and (self.t > self.placa["fim"] or self.placa["peixe"] not in self.peixes):
             self.placa = None
         if self.chovendo():
-            for _ in range(int(dt * LARGURA * 1.2) + (random.random() < dt * LARGURA * 1.2 % 1)):
+            for _ in range(int(dt * LARGURA * .8) + (random.random() < dt * LARGURA * .8 % 1)):
                 self.gotas.append([random.uniform(0, LARGURA), random.uniform(-1, 0)])
         for g in self.gotas:
             g[1] += 9 * dt
@@ -2110,17 +2110,17 @@ class Aquario:
         sec("superficie")
         for i in range(math.ceil(LARGURA)):  # superficie: uma camada atras, outra na frente
             o2 = math.sin(i * .31 - t * 1.25) + .6 * math.sin(i * .13 + t * .7)
-            y = .5 + self.nivel + o2 * .12
+            y = .5 + self.nivel + round(o2 * 1.5) * .08      # ondas em degraus: mudam menos vezes
             mostra = o2 > .2 and not self.coberto(i + .5, y)
-            r.car(i + .5, y, "~" if mostra else "", cor(tom + .03, .6, (.24 + o2 * .05) * luz))
+            r.car(i + .5, y, "~" if mostra else "", cor(tom + .03, .6, (.24 + round(o2 * 1.5) / 1.5 * .05) * luz))
             o = math.sin(i * .45 + t * 1.6) + math.sin(i * .21 - t * 1.1)
-            y = .85 + self.nivel + o * .14
+            y = .85 + self.nivel + round(o * 1.5) * .09
             brilho = math.sin(i * 1.7 + t * .9) * math.sin(i * .53 - t * .7) > .8
             if self.coberto(i + .5, y):
                 r.car(i + .5, y, "", "")
             else:
                 r.car(i + .5, y, "'" if brilho else "~" if o > -.6 else "-",
-                      cor(tom + o * .02, .5 if brilho else .9, (.88 if brilho else .55 + o * .08) * luz))
+                      cor(tom, .5 if brilho else .9, (.88 if brilho else .55 + round(o * 1.5) / 1.5 * .08) * luz))
         sec("particulas")
         if fx["particulas"] and not self.terminal:
             fundo = max(1.0, CHAO - 2.5 - self.nivel)
@@ -2132,9 +2132,11 @@ class Aquario:
                 else:
                     r.car(x, y, "." if k % 3 else "·", cor(tom, .4, (.30 + .1 * math.sin(t + f)) * luz), .8)
         sec("chuva")
-        for gx, gy in self.gotas:             # a gota continua um pouco dentro da agua
+        fixo = getattr(r, "car_fixo", lambda chave, *a, **k: r.car(*a, **k))
+        for g in self.gotas:                  # a gota continua um pouco dentro da agua
+            gx, gy = g
             fundo = gy - .8 - self.nivel
-            r.car(gx, gy, "|", cor(.55, .35, (.8 - max(0, fundo) * .3) * luz), .75)
+            fixo(id(g), gx, round(gy * 2) / 2, "|", cor(.55, .35, (.8 - max(0, round(fundo * 2) / 2) * .3) * luz), .75)
         sec("epoca")
         self._desenhar_epoca(r, luz)
         if natal:
@@ -2187,7 +2189,9 @@ class Aquario:
                 if .7 + self.nivel < oy < CHAO:
                     r.car(x + math.cos(a) * idade * 9, oy, ".", cor(.53, .7, .75 * (1 - idade / 1.2)))
         sec("brilho")
-        if self.config["efeitos"]["brilho"] and not self.terminal:
+        # o brilho e um peixe maior e bem escuro atras de cada peixe: na agua parece luz,
+        # mas sobre o papel de parede vira uma sombra em volta das letras
+        if self.config["efeitos"]["brilho"] and not self.terminal and self.config["fundo"] != "transparente":
             for p in self.peixes:             # primeiro o brilho de todos, depois os corpos
                 self._desenhar_peixe(r, p, luz, True)
         sec("peixes")
@@ -2205,13 +2209,15 @@ class Aquario:
         sec("sujeira")
         self._desenhar_sujeira(r, luz)
         sec("efeitos")
-        for x, y, txt, h, _, _, vida, total in self.efeitos:
+        for e in self.efeitos:
+            x, y, txt, h, _, _, vida, total = e
             c = cor(h, .95, .25 + .45 * min(1, vida / total * 1.6))
-            if len(txt) == 1:
-                if y < CHAO:
-                    r.car(x, y, txt, c)
-            else:
-                self._centrado(r, x, max(1.5, y), txt, c)
+            if len(txt) == 1 and y < CHAO:
+                fixo(id(e), x, y, txt, c)
+        sec("textos")                         # textos que sobem (+1, nomes...): poucos, em ordem
+        for x, y, txt, h, _, _, vida, total in self.efeitos:
+            if len(txt) > 1:
+                self._centrado(r, x, max(1.5, y), txt, cor(h, .95, .25 + .45 * min(1, vida / total * 1.6)))
         sec("chao")
         self._desenhar_chao(r, luz, natal)
         sec("bola")
@@ -2286,7 +2292,7 @@ class Aquario:
         for j in range(alt):
             # a onda sobe da base para a ponta, e a ponta balanca mais
             o = math.sin(t * 1.3 + f - j * .55) + self.som * 1.6 * math.sin(t * 7 + f + j * .3)
-            ax, ay = x + o * min(.13 * (j + 1), 1.1), CHAO - .4 - j * .92
+            ax, ay = x + round(o * min(.13 * (j + 1), 1.1) * 3) / 3, CHAO - .4 - j * .92   # balanco em passos de 1/3
             ponta = j == alt - 1
             luzinha = (.30 + .25 * j / alt + .03 * o + (.14 if ponta else 0)) * luz + self._clarao(ax, ay)
             c = cor(h, .8 if tipo == "arbusto" else .85, luzinha)
@@ -2496,7 +2502,7 @@ PAINEL = "#0b1a2b"
 # ordem de baixo para cima das secoes do desenho
 CAMADAS = ["raios", "superficie", "particulas", "chuva", "epoca", "relogio", "visita", "algas", "anel",
            "figuras", "ovo", "comida", "bolhas", "ondas", "brilho", "peixes", "placa", "sujeira",
-           "efeitos", "chao", "bola", "avisos"]
+           "efeitos", "textos", "chao", "bola", "avisos"]
 
 
 class Tela:
@@ -2534,15 +2540,19 @@ class Tela:
 
     def secao(self, nome):
         if nome not in self.secoes:
-            self.secoes[nome] = [[], [], 0]   # itens, estado de cada item, quantos usados
+            # itens, estado de cada item, quantos usados, e para coisas que nascem e morrem
+            # (gotas, respingos, bolhas): o lugar fixo de cada uma, os lugares livres e as vistas agora
+            self.secoes[nome] = [[], [], 0, {}, [], set()]
         self.s, self.nome = self.secoes[nome], nome
 
     def total(self):
         return sum(len(v[0]) for v in self.secoes.values())
 
-    def _por(self, x, y, txt, c, px, negrito, anc):
-        itens, estado, i = self.s
-        self.s[2] += 1
+    def _por(self, x, y, txt, c, px, negrito, anc, i=None):
+        itens, estado = self.s[0], self.s[1]
+        if i is None:
+            i = self.s[2]
+            self.s[2] += 1
         if not txt:                           # vazio: guarda o lugar sem mexer no Tk
             if i == len(itens):
                 itens.append(self.cv.create_text(0, 0, text="", tags=(self.tag, self.tag + ":" + self.nome)))
@@ -2566,12 +2576,24 @@ class Tela:
             return
         if velho[:2] != novo[:2]:
             self.cv.coords(item, x, y)
-        if velho[2:] != novo[2:]:
-            self.cv.itemconfigure(item, text=txt, fill=c, font=fonte, anchor=anc)
+        if velho[2:] != novo[2:]:                 # so o que mudou: a fonte custa caro no Windows
+            mudou = {k: v for k, a, v in zip(("text", "fill", "font", "anchor"), velho[2:], novo[2:]) if a != v}
+            self.cv.itemconfigure(item, **mudou)
         estado[i] = novo
 
     def car(self, x, y, ch, c, tam=1.0, negrito=False):
         self._por(x * self.cw, y * self.ch, ch, c, self.px * tam, negrito, "center")
+
+    def car_fixo(self, chave, x, y, ch, c, tam=1.0, negrito=False):
+        """Como car, mas cada chave (uma gota, um respingo) fica sempre no mesmo item.
+        Na lista, quando a primeira gota morre todas as outras mudariam de item,
+        e cada uma custaria uma chamada ao Tk por quadro."""
+        mapa, livres = self.s[3], self.s[4]
+        i = mapa.get(chave)
+        if i is None:
+            i = mapa[chave] = livres.pop() if livres else len(self.s[0])
+        self.s[5].add(chave)
+        self._por(x * self.cw, y * self.ch, ch, c, self.px * tam, negrito, "center", i)
 
     def txt(self, x, y, s, c):
         self._por(x * self.cw, y * self.ch, s, c, self.px, True, "w")
@@ -2603,7 +2625,16 @@ class Tela:
                              cor((cx - x0) / 35 + .27 - t * .02, .75, .68 * luz))
 
     def fim(self):
-        for itens, estado, n in self.secoes.values():
+        for itens, estado, n, mapa, livres, vistas in self.secoes.values():
+            if mapa:                          # secao de lugares fixos: libera quem nao apareceu
+                for chave in [k for k in mapa if k not in vistas]:
+                    i = mapa.pop(chave)
+                    livres.append(i)
+                    if estado[i][2]:
+                        self.cv.itemconfigure(itens[i], text="")
+                        estado[i] = estado[i][:2] + ("",) + estado[i][3:]
+                vistas.clear()
+                continue
             for i in range(n, len(itens)):
                 if estado[i][2]:
                     self.cv.itemconfigure(itens[i], text="")
