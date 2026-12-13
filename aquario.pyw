@@ -2292,9 +2292,10 @@ class Aquario:
         for j in range(alt):
             # a onda sobe da base para a ponta, e a ponta balanca mais
             o = math.sin(t * 1.3 + f - j * .55) + self.som * 1.6 * math.sin(t * 7 + f + j * .3)
-            ax, ay = x + round(o * min(.13 * (j + 1), 1.1) * 3) / 3, CHAO - .4 - j * .92   # balanco em passos de 1/3
+            ax, ay = round((x + o * min(.13 * (j + 1), 1.1)) * 3) / 3, CHAO - .4 - j * .92   # passos de 1/3 de letra
             ponta = j == alt - 1
-            luzinha = (.30 + .25 * j / alt + .03 * o + (.14 if ponta else 0)) * luz + self._clarao(ax, ay)
+            # poucos tons por alga: letras da mesma cor viram uma linha so (Tela._juntar)
+            luzinha = round(((.30 + .25 * j / alt + (.14 if ponta else 0)) * luz + self._clarao(ax, ay)) * 14) / 14
             c = cor(h, .8 if tipo == "arbusto" else .85, luzinha)
             if tipo == "fita":
                 pecas = [(0, ("}" if j % 2 else ")") if o > 0 else ("{" if j % 2 else "("))]
@@ -2500,6 +2501,9 @@ PAINEL = "#0b1a2b"
 
 
 # ordem de baixo para cima das secoes do desenho
+# camadas cheias de letras paradas ou quase: viram linhas inteiras (ver Tela._juntar)
+LOTES = {"superficie", "algas", "chao", "epoca", "figuras", "sujeira"}
+
 CAMADAS = ["raios", "superficie", "particulas", "chuva", "epoca", "relogio", "visita", "algas", "anel",
            "figuras", "ovo", "comida", "bolhas", "ondas", "brilho", "peixes", "placa", "sujeira",
            "efeitos", "textos", "chao", "bola", "avisos"]
@@ -2517,7 +2521,14 @@ class Tela:
         self.cv, self.familia, self.tag = cv, familia, tag
         self.px, self.rel_a = px, 2.5         # rel_a = altura do relogio, em linhas
         self.cw, self.ch = self.px * .56, self.px * 1.08
+        try:                                  # a largura real da letra: as linhas juntadas precisam dela
+            import tkinter.font as tkfont
+            f = tkfont.Font(root=cv, family=familia, size=-max(6, round(px)))
+            self.cw = f.measure("0" * 64) / 64 or self.cw
+        except Exception:
+            pass
         self.secoes, self.cresceu, self.marcos = {}, False, None
+        self.lotes, self.buf = set(), []      # camadas desenhadas como linhas inteiras
         self.secao("")
 
     def preparar(self):
@@ -2539,6 +2550,8 @@ class Tela:
             self.cv.tag_lower(item, self._marco(self.nome))
 
     def secao(self, nome):
+        if self.buf:
+            self._juntar()
         if nome not in self.secoes:
             # itens, estado de cada item, quantos usados, e para coisas que nascem e morrem
             # (gotas, respingos, bolhas): o lugar fixo de cada uma, os lugares livres e as vistas agora
@@ -2582,18 +2595,63 @@ class Tela:
         estado[i] = novo
 
     def car(self, x, y, ch, c, tam=1.0, negrito=False):
+        if self.nome in self.lotes:
+            if ch:
+                self.buf.append((x * self.cw, y * self.ch, ch, c, tam, negrito))
+            return
         self._por(x * self.cw, y * self.ch, ch, c, self.px * tam, negrito, "center")
+
+    def _juntar(self):
+        """Junta as letras soltas da camada em linhas: uma linha por altura e cor.
+
+        No Windows o Tk repinta cada item da janela a cada quadro (as ondas e a
+        chuva mexem na largura toda), e o custo e por item, nao por letra:
+        mil letras soltas custam ~11 ms; duzentas linhas de cem letras, ~4 ms."""
+        buf, self.buf = self.buf, []
+        cw, grupos = self.cw, {}
+        for x, y, ch, c, tam, negrito in buf:
+            if tam != 1.0:                    # tamanho diferente nao alinha na linha: fica
+                c = c, tam                    # numa linha propria
+            col = math.floor(x / cw + .5)
+            fase = round(x - col * cw)        # deslocamento em pixels dentro da coluna
+            g = grupos.setdefault((round(y), c, negrito, fase), {})
+            g[col] = ch
+        # cada linha (altura, cor) fica sempre no mesmo item; linha que sumiu cede o item
+        # para uma nova no mesmo quadro, sem apagar e reescrever
+        mapa, livres, vistas = self.s[3], self.s[4], self.s[5]
+        for chave in [k for k in mapa if k not in grupos and k not in vistas]:
+            livres.append(mapa.pop(chave))
+        for chave, letras in grupos.items():
+            y, c, negrito, fase = chave
+            tam = 1.0
+            if isinstance(c, tuple):
+                c, tam = c
+            ini, fim = min(letras), max(letras)
+            if tam != 1.0:
+                for k, ch in letras.items():
+                    self._por(k * cw + fase, y, ch, c, self.px * tam, negrito, "center", self._lugar(chave + (k,)))
+                continue
+            texto = "".join(letras.get(k, " ") for k in range(ini, fim + 1))
+            self._por(ini * cw + fase - cw / 2, y, texto, c, self.px, negrito, "w", self._lugar(chave))
+        itens, estado = self.s[0], self.s[1]
+        for i in livres:                      # sobrou item sem linha: some
+            if estado[i][2]:
+                self.cv.itemconfigure(itens[i], text="")
+                estado[i] = estado[i][:2] + ("",) + estado[i][3:]
 
     def car_fixo(self, chave, x, y, ch, c, tam=1.0, negrito=False):
         """Como car, mas cada chave (uma gota, um respingo) fica sempre no mesmo item.
         Na lista, quando a primeira gota morre todas as outras mudariam de item,
         e cada uma custaria uma chamada ao Tk por quadro."""
+        self._por(x * self.cw, y * self.ch, ch, c, self.px * tam, negrito, "center", self._lugar(chave))
+
+    def _lugar(self, chave):
         mapa, livres = self.s[3], self.s[4]
         i = mapa.get(chave)
         if i is None:
             i = mapa[chave] = livres.pop() if livres else len(self.s[0])
         self.s[5].add(chave)
-        self._por(x * self.cw, y * self.ch, ch, c, self.px * tam, negrito, "center", i)
+        return i
 
     def txt(self, x, y, s, c):
         self._por(x * self.cw, y * self.ch, s, c, self.px, True, "w")
@@ -2625,6 +2683,8 @@ class Tela:
                              cor((cx - x0) / 35 + .27 - t * .02, .75, .68 * luz))
 
     def fim(self):
+        if self.buf:
+            self._juntar()
         for itens, estado, n, mapa, livres, vistas in self.secoes.values():
             if mapa:                          # secao de lugares fixos: libera quem nao apareceu
                 for chave in [k for k in mapa if k not in vistas]:
@@ -2958,6 +3018,7 @@ class Janela:
         self.mouse_dentro = None              # o painel recem-criado comeca escondido
         # a cena acompanha o zoom; botoes e painel tem sempre o mesmo tamanho
         self.tela = Tela(self.cv, self.familia, 15 * cfg["escala"] * self.dpi)
+        self.tela.lotes = LOTES
         self.ui = Tela(self.cv, self.familia, 13 * self.dpi, "ui")
         self.barra, self.ordem = round(24 * self.dpi), None
         transparente = cfg["fundo"] == "transparente"
