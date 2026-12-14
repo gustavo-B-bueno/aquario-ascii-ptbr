@@ -171,6 +171,8 @@ class Vida(Base):
         self.rodar(3)
         self.assertTrue(all(p.dormindo for p in self.a.peixes))
 
+    @mock.patch.object(aq, "HORA_DORMIR", 25)     # o teste nao pode depender da hora (de noite dormem)
+    @mock.patch.object(aq, "HORA_ACORDAR", 0)
     def test_passar_o_mouse_nao_acorda(self):
         self.dormir_todos()
         self.a.cursor = (self.a.peixes[0].x, self.a.peixes[0].y)
