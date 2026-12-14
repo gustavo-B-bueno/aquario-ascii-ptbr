@@ -25,7 +25,7 @@ import zlib
 from functools import lru_cache
 from pathlib import Path
 
-VERSAO = "1.7.0"                  # suba a cada envio ao GitHub: e o que o atualizador compara
+VERSAO = "1.8.0"                  # suba a cada envio ao GitHub: e o que o atualizador compara
 REPOSITORIO = "gustavo-B-bueno/aquario-ascii-ptbr"
 
 # ----------------------------------------------------------------- idioma
@@ -472,6 +472,11 @@ class Peixe:
         self.nasceu = _numero(d.get("nasceu"), time.time(), 0, 1e11)
         self.lendario = d.get("lendario") is True
         self.pais = str(d.get("pais") or "")[:40]
+        pid = d.get("pais_id")
+        self.pais_id = [x for x in pid if isinstance(x, str)][:2] if isinstance(pid, list) else []
+        am = d.get("amigos")                  # id de outro peixe -> afinidade (0 a 100)
+        self.amigos = ({k: _numero(v, 0, 0, 100) for k, v in list(am.items())[:12] if isinstance(k, str)}
+                       if isinstance(am, dict) else {})
         i = d.get("id")
         self.id = i if isinstance(i, str) and 4 <= len(i) <= 16 and i.isalnum() else "%08x" % random.getrandbits(32)
         self.x = LARGURA * random.uniform(.2, .8)
@@ -487,12 +492,15 @@ class Peixe:
         self.desperto = 0.0      # ate quando fica acordado depois de um susto ou comida
         self.cama = None         # onde dorme: perto de uma alga ou enfeite
         self.preguica = 0.0      # quanto tempo o dono ja esta ativo enquanto este dorme
+        # vida social (so enquanto o aquario esta aberto): (id do outro, ate quando)
+        self.com = self.persegue = self.ciume = None
+        self.segue_pais = self.ronda_ovo = self.patrulha = self.calma = 0.0
         self.tam = self.tamanho_alvo()
 
     def dados(self):
         return {k: getattr(self, k) for k in
                 ("id", "nome", "especie", "jeito", "matiz", "corpo", "xp", "saciedade", "humor", "ajuste", "nasceu",
-                 "lendario", "pais")}
+                 "lendario", "pais", "pais_id", "amigos")}
 
     @property
     def fase(self):
@@ -1176,6 +1184,8 @@ class Aquario:
         # sinais do computador; ficam assim, neutros, no terminal e fora do Windows
         self.cpu, self.mem, self.ocioso, self.som = None, None, 0.0, 0.0
         self.ativo = 0.0                      # ha quantos segundos o dono esta mexendo no PC
+        self.territorios = {}                 # enfeite -> id do peixe que cuida dele
+        self.encontros = {}                   # par de amigos -> ultima vez que estavam juntos
         self.online, self.ritmo, self.calor = True, .5, 0.0
         self.ult_save, self.salvou, self.segundo = 0.0, True, 0.0
         self.ult_refeicao = self.relogio_real
@@ -1361,6 +1371,116 @@ class Aquario:
         x = random.choice(lugares) + random.uniform(-2, 2) if lugares else random.uniform(meio, LARGURA - meio)
         p.cama = limitar(x, meio + .5, max(meio + 1, LARGURA - meio - .5))
 
+    # -- vida social: amizades, territorio, ciume, pais e filhotes
+    AMIGO = 30                                # afinidade que ja conta como amizade
+
+    def por_id(self, i):
+        return next((q for q in self.peixes if q.id == i), None)
+
+    def melhor_amigo(self, p):
+        ids = {q.id for q in self.peixes if q is not p}
+        k = max((k for k in p.amigos if k in ids), key=p.amigos.get, default=None)
+        return self.por_id(k) if k and p.amigos[k] >= self.AMIGO else None
+
+    def territorio_de(self, p):
+        return next((k for k, i in self.territorios.items() if i == p.id), None)
+
+    def relacoes(self):
+        """Uma vez por segundo: amizades crescem, encontros, territorio e o que cada um vai fazer."""
+        t, acordados = self.t, [p for p in self.peixes if not p.dormindo and not p.preso]
+        for p in acordados:                   # amizade sem convivio esfria devagar
+            for k in list(p.amigos):
+                p.amigos[k] = max(0.0, p.amigos[k] - .02)
+        for i, p in enumerate(acordados):
+            for q in acordados[i + 1:]:
+                perto = abs(p.x - q.x) < 8 and abs(p.y - q.y) < 3
+                if perto:                     # tempo juntos vira amizade (devagar: ~30 s ja e amigo)
+                    for a, b in ((p, q), (q, p)):
+                        a.amigos[b.id] = min(100.0, a.amigos.get(b.id, 0) + 1)
+                if p.amigos.get(q.id, 0) >= self.AMIGO:
+                    par = tuple(sorted((p.id, q.id)))
+                    if perto:
+                        if t - self.encontros.get(par, t) > 90:     # ficaram um bom tempo longe: festa
+                            self.emote(p, "^-^", .15)
+                            self.emote(q, "^-^", .15)
+                        self.encontros[par] = t
+                    else:
+                        self.encontros.setdefault(par, t)
+        # territorio: cada enfeite pode ter um dono (nunca o timido)
+        visiveis = [k for k, e in self.enfeites.items() if e.get("visivel") and k in ENFEITES]
+        ids = {p.id for p in self.peixes}
+        self.territorios = {k: i for k, i in self.territorios.items() if k in visiveis and i in ids}
+        for k in visiveis:
+            if k not in self.territorios and random.random() < .02:
+                livres = [p for p in self.peixes if p.jeito != "timido" and p.especie not in ("medusa", "cascudo")
+                          and not self.territorio_de(p)]
+                if livres:
+                    self.territorios[k] = random.choice(livres).id
+        for k, i in self.territorios.items():
+            dono = self.por_id(i)
+            if not dono or dono.dormindo or dono.preso or t < dono.calma:
+                continue
+            ex = self.x_enfeite(k)
+            for q in acordados:
+                if (q is not dono and dono.amigos.get(q.id, 0) < self.AMIGO and abs(q.x - ex) < 5
+                        and q.y > CHAO - 7 and abs(dono.x - ex) < 22):
+                    dono.persegue, dono.calma = (q.id, t + 1.6), t + 25
+                    self.emote(dono, ">:(", .0, sempre=True)
+                    break
+        # o que cada um faz quando esta livre
+        for p in acordados:
+            if p.com and t > p.com[1]:
+                p.com = None
+            ocupado = p.com or t < p.segue_pais or t < p.ronda_ovo or t < p.patrulha
+            if ocupado or random.random() > .06:
+                continue
+            amigo = self.melhor_amigo(p)
+            pais = [q for q in (self.por_id(x) for x in p.pais_id) if q and not q.dormindo]
+            sorte = random.random()
+            if pais and p.fase <= 1 and sorte < .6:         # filhote vai atras de pai ou mae
+                p.segue_pais = t + random.uniform(10, 25)
+            elif self.ovo and p.id in self.ovo.get("pais_id", []) and sorte < .5:
+                p.ronda_ovo = t + random.uniform(8, 16)
+            elif self.territorio_de(p) and sorte < .3:
+                p.patrulha = t + random.uniform(8, 15)
+            elif amigo and not amigo.dormindo and sorte < .65:
+                p.com = (amigo.id, t + random.uniform(8, 20))
+
+    def social(self, p, meio):
+        """Para onde a vida social leva este peixe agora (ou None)."""
+        t = self.t
+        for campo in ("persegue", "ciume"):
+            v = getattr(p, campo)
+            if v and t < v[1]:
+                q = self.por_id(v[0])
+                if q:
+                    if campo == "persegue":           # corre atras; o intruso leva um susto e foge
+                        if abs(q.x - p.x) < meio + q.meio(self.terminal) + 1 and abs(q.y - p.y) < 2:
+                            q.vx += math.copysign(10, q.x - p.x)
+                            p.persegue = None
+                        return (q.x, q.y), 11.0
+                    lado = math.copysign(1, p.x - q.x) or 1
+                    return (q.x + lado * (meio + q.meio(self.terminal) + .6), q.y - .3), 7.0
+            elif v:
+                setattr(p, campo, None)
+        if t < p.segue_pais:
+            pai = next((q for q in (self.por_id(x) for x in p.pais_id) if q and not q.dormindo), None)
+            if pai:
+                return (pai.x - pai.lado * (pai.meio(self.terminal) + meio + .8), pai.y + .8), 5.5
+        if t < p.ronda_ovo and self.ovo:
+            ox = 1 + self.ovo["x"] * (LARGURA - 2)
+            return (ox + math.sin(t * .6 + p.matiz * 6) * 5, CHAO - 2.2 - p.alto(self.terminal)), 2.6
+        if p.com:
+            q = self.por_id(p.com[0])
+            if q and not q.dormindo:          # lado a lado com o amigo
+                return (q.x - q.lado * .4, q.y + (1.1 if p.id < q.id else -1.1)), 6.0
+            p.com = None
+        k = self.territorio_de(p)
+        if k and t < p.patrulha:
+            ex = self.x_enfeite(k)
+            return (ex + math.sin(t * .35 + p.matiz * 6) * 6, CHAO - 3 - p.alto(self.terminal)), 2.8
+        return None
+
     def emote(self, p, txt, h, sempre=False):
         """Carinha em ASCII sobre o peixe: no maximo uma por peixe a cada 3 s e tres no aquario."""
         if not sempre and (self.t - p.ult_som < 3 or sum(len(e[2]) > 1 for e in self.efeitos) >= 3):
@@ -1376,6 +1496,10 @@ class Aquario:
     def carinho(self, p=None):
         p = p or min(self.peixes, key=lambda q: q.humor)
         self.acordar(p)
+        amigo = self.melhor_amigo(p)          # o melhor amigo vem querer carinho tambem
+        if amigo and not amigo.dormindo and not amigo.preso:
+            amigo.ciume = (p.id, self.t + 4)
+            self.emote(amigo, ":/", .58)
         p.humor = min(100, p.humor + 6)
         p.vy -= 1.2
         self.contas["carinhos"] += 1
@@ -1547,7 +1671,8 @@ class Aquario:
     def chocar(self):
         o, self.ovo = self.ovo, None
         p = Peixe({"nome": self._nome_livre(), "matiz": o["matiz"], "corpo": o["corpo"],
-                   "especie": o.get("especie"), "jeito": o.get("jeito"), "lendario": o["lendario"], "pais": o["pais"]})
+                   "especie": o.get("especie"), "jeito": o.get("jeito"), "lendario": o["lendario"], "pais": o["pais"],
+                   "pais_id": o.get("pais_id", [])})
         p.x, p.y = 1 + o["x"] * (LARGURA - 2), CHAO - 1.2
         self.contas["filhotes"] += 1
         self.contas["lendarios"] += p.lendario
@@ -1633,6 +1758,7 @@ class Aquario:
         self.sino = True
 
     def _a_cada_segundo(self):
+        self.relacoes()
         self._sessao()
         self._lembrar(time.time())
         agora = time.time()
@@ -2025,6 +2151,8 @@ class Aquario:
             if p.troca_alvo <= 0:
                 p.alvo, p.troca_alvo = (random.uniform(meio, max(meio + 1, LARGURA - meio)), CHAO), random.uniform(5, 12)
             alvo, vel = (p.alvo[0], CHAO), (.5 if dormindo else 3.0)
+        elif not dormindo and esp != "medusa" and (social := self.social(p, meio)):
+            alvo, vel = social
         elif (self.cursor and esp != "medusa" and not self.noite and not dormindo
               and (p.jeito == "timido" or p.humor > (20 if p.jeito == "curioso" else 40))):
             if p.jeito == "timido":           # se esconde perto do fundo, longe do mouse
@@ -3480,6 +3608,11 @@ class Janela:
             falta = max(1, math.ceil((aq.ovo["nasce"] - time.time()) / 60))
             item(g, tr("Ovo: nasce em %d min") % falta, None, "disabled")
         g.add_separator()
+        amigo, terr = aq.melhor_amigo(p), aq.territorio_de(p)
+        item(g, tr("Melhor amigo: %s") % amigo.nome if amigo else tr("%s ainda não tem amigos") % p.nome,
+             None, "disabled")
+        if terr:
+            item(g, tr("Cuida de: %s") % ENFEITES[terr][0].lower(), None, "disabled")
         item(g, tr("Renomear %s...") % p.nome, lambda: self.renomear(p))
         item(g, tr("Aumentar %s") % p.nome, lambda: aq.redimensionar(p, .1))
         item(g, tr("Diminuir %s") % p.nome, lambda: aq.redimensionar(p, -.1))
@@ -4726,6 +4859,8 @@ EN.update({
     "Aquário ASCII": "ASCII Aquarium", "Mostrar o aquário": "Show the aquarium", "Alimentar": "Feed",
     "Fazer carinho": "Pet", "Dar um camarão": "Give a shrimp", "Abrir a garrafa!": "Open the bottle!",
     "Limpar a água (%d%% suja)": "Clean the water (%d%% dirty)", "Podar as algas (%d%% altas)": "Trim the plants (%d%% overgrown)",
+    "Melhor amigo: %s": "Best friend: %s", "%s ainda não tem amigos": "%s has no friends yet",
+    "Cuida de: %s": "Guards: %s",
     "Instalar a versão %s": "Install version %s", "Peixes": "Fish", "Ovo: nasce em %d min": "Egg: hatches in %d min",
     "Renomear %s...": "Rename %s...", "Aumentar %s": "Make %s bigger", "Diminuir %s": "Make %s smaller",
     "Soltar %s no mar...": "Release %s into the sea...", "Enviar %s a um amigo...": "Send %s to a friend...",

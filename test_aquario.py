@@ -183,6 +183,35 @@ class Vida(Base):
         self.rodar(160)                       # mas usando o PC por um tempo, acordam aos poucos
         self.assertFalse(any(p.dormindo for p in self.a.peixes))
 
+    def test_amizade_territorio_e_filhote(self):
+        self.adultos(3)
+        a, b, c = self.a.peixes
+        for p in self.a.peixes:
+            p.saciedade, p.jeito = 100, "curioso"
+        self.a.ocioso = 0
+        for _ in range(40):                   # a e b passam 40 s lado a lado
+            a.x, a.y, b.x, b.y, c.x = 20, 8, 22, 8, aq.LARGURA - 3
+            self.a.relacoes()
+        self.assertIs(self.a.melhor_amigo(a), b)
+        self.assertIsNone(self.a.melhor_amigo(c))
+        self.a.carinho(a)                     # ciume: b vem junto
+        self.assertIsNotNone(b.ciume)
+        self.a.enfeites["castelo"] = {"x": .5, "visivel": True}
+        self.a.territorios = {"castelo": c.id}
+        ex = self.a.x_enfeite("castelo")
+        c.x, c.y, a.x, a.y, b.x = ex + 6, aq.CHAO - 3, ex, aq.CHAO - 2, 1
+        self.a.relacoes()
+        self.assertEqual(c.persegue[0], a.id)
+        self.assertTrue(any(e[2] == ">:(" for e in self.a.efeitos))
+        filho = aq.Peixe({"xp": 0, "pais_id": [a.id, b.id]})
+        self.a.peixes.append(filho)
+        filho.segue_pais = self.a.t + 10
+        alvo = self.a.social(filho, filho.meio())
+        self.assertIsNotNone(alvo)
+        self.assertEqual(aq.Peixe(filho.dados()).pais_id, [a.id, b.id])
+        self.assertIn(b.id, aq.Peixe(a.dados()).amigos)
+        self.rodar(20)                        # tudo junto rodando sem erro
+
     def test_clique_acorda_quem_esta_perto(self):
         self.dormir_todos()
         perto, longe = self.a.peixes[0], self.a.peixes[1]
