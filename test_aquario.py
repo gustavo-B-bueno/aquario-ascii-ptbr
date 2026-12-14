@@ -163,6 +163,35 @@ class Progresso(Base):
 
 
 class Vida(Base):
+    def dormir_todos(self):
+        self.adultos(3)
+        self.a.ocioso = 999                   # dono longe do PC
+        for p in self.a.peixes:
+            p.saciedade = 100
+        self.rodar(3)
+        self.assertTrue(all(p.dormindo for p in self.a.peixes))
+
+    def test_passar_o_mouse_nao_acorda(self):
+        self.dormir_todos()
+        self.a.cursor = (self.a.peixes[0].x, self.a.peixes[0].y)
+        self.a.ocioso = 0                     # mexeu o mouse
+        self.rodar(10)
+        self.assertTrue(all(p.dormindo for p in self.a.peixes))
+        self.a.cursor = None
+        self.rodar(160)                       # mas usando o PC por um tempo, acordam aos poucos
+        self.assertFalse(any(p.dormindo for p in self.a.peixes))
+
+    def test_clique_acorda_quem_esta_perto(self):
+        self.dormir_todos()
+        perto, longe = self.a.peixes[0], self.a.peixes[1]
+        perto.x, longe.x = 10, aq.LARGURA - 5
+        self.a.susto(perto.x, perto.y)
+        self.assertFalse(perto.dormindo)
+        self.assertTrue(longe.dormindo)
+        self.assertTrue(any(e[2] == "?" for e in self.a.efeitos))
+        self.rodar(30)                        # e fica acordado mesmo com o dono longe
+        self.assertFalse(perto.dormindo)
+
     def test_visitantes_passam_e_vao_embora(self):
         self.adultos(4)
         for tipo in aq.VISITANTES:
@@ -213,7 +242,7 @@ class Vida(Base):
         self.a.comida = [{"x": 21, "y": 8, "f": 0, "vida": 40, "c": "o", "h": .1}]
         self.a._comer(p, p.meio())
         self.assertGreater(p.mastiga, 0)
-        self.assertTrue(any(e[2] in aq.MASTIGAR for e in self.a.efeitos))
+        self.assertTrue(any(e[2] in ".:" for e in self.a.efeitos))      # migalhas
         class Tela:
             def __init__(s): s.ch = []
             def car(s, x, y, ch, *a): s.ch.append(ch)
@@ -286,7 +315,7 @@ class Novidades(Base):
         self.a.comida[-1].update(x=21, y=8)
         self.a._comer(p, p.meio())
         self.assertEqual(p.xp, aq.XP_POR_FLOCO * 6)
-        self.assertTrue(any(e[2] == "yum!" for e in self.a.efeitos))
+        self.assertTrue(any(e[2] == ":P" for e in self.a.efeitos))
         self.a.moedas = 0
         self.assertFalse(self.a.dar_camarao())
 

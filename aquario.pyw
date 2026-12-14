@@ -25,7 +25,7 @@ import zlib
 from functools import lru_cache
 from pathlib import Path
 
-VERSAO = "1.6.12"                  # suba a cada envio ao GitHub: e o que o atualizador compara
+VERSAO = "1.7.0"                  # suba a cada envio ao GitHub: e o que o atualizador compara
 REPOSITORIO = "gustavo-B-bueno/aquario-ascii-ptbr"
 
 # ----------------------------------------------------------------- idioma
@@ -445,7 +445,6 @@ CONQUISTAS = {
     "susto": ("Que susto!", "sobreviveu ao tubarão", True, lambda a: "tubarao" in a.vistos)}
 
 PRECO_CASAL, PRECO_ISCA = 20, 10
-MASTIGAR = ("*chomp*", "*crunch*", "*munch*", "gulp", "nhac", "*nham*")
 MOEDAS_INICIAIS = 50
 DIAS_ATE_SUJAR, DIAS_ATE_CRESCER_ALGA = 3, 4
 HORAS_CHOCAR, HORAS_ENTRE_OVOS = 1, 12
@@ -483,6 +482,11 @@ class Peixe:
         self.alvo, self.troca_alvo = (self.x, self.y), 0.0
         self.pisca = random.uniform(1, 5)
         self.dormindo = False
+        self.sono = 0.0          # segundos dormindo (0 = acordado)
+        self.acordando = 0.0     # animacao de acordar, contando para baixo
+        self.desperto = 0.0      # ate quando fica acordado depois de um susto ou comida
+        self.cama = None         # onde dorme: perto de uma alga ou enfeite
+        self.preguica = 0.0      # quanto tempo o dono ja esta ativo enquanto este dorme
         self.tam = self.tamanho_alvo()
 
     def dados(self):
@@ -1171,6 +1175,7 @@ class Aquario:
         self.bola = {"x": LARGURA * .3, "y": 2.0, "vx": 0.0, "vy": 0.0, "giro": 0.0, "chute": 0.0}
         # sinais do computador; ficam assim, neutros, no terminal e fora do Windows
         self.cpu, self.mem, self.ocioso, self.som = None, None, 0.0, 0.0
+        self.ativo = 0.0                      # ha quantos segundos o dono esta mexendo no PC
         self.online, self.ritmo, self.calor = True, .5, 0.0
         self.ult_save, self.salvou, self.segundo = 0.0, True, 0.0
         self.ult_refeicao = self.relogio_real
@@ -1335,8 +1340,42 @@ class Aquario:
         """Centro do anel, que flutua devagar."""
         return LARGURA * .68, max(3.5 + self.nivel, CHAO * .5) + math.sin(self.t * .8) * .6
 
+    # -- sono: passar o mouse nao acorda; acordam aos poucos, ou de susto
+    def acordar(self, p, susto=False, por=60.0):
+        if p.sono <= 0 and p.acordando <= 0:
+            p.desperto = max(p.desperto, self.t + por)
+            return
+        p.sono, p.preguica, p.dormindo = 0.0, 0.0, False
+        p.desperto = max(p.desperto, self.t + por)
+        if susto:                             # acorda de uma vez, de olho arregalado
+            p.acordando = .45
+            p.vy -= 2.0
+            self.emote(p, "?", .6, sempre=True)
+        elif p.acordando <= 0:
+            p.acordando = 1.7                 # olho abre aos poucos, pisca e se espreguica
+
+    def escolher_cama(self, p):
+        lugares = [a[0] for a in self.alguns_algas()]
+        lugares += [self.x_enfeite(k) for k, e in self.enfeites.items() if e.get("visivel") and k in ENFEITES]
+        meio = p.meio(self.terminal)
+        x = random.choice(lugares) + random.uniform(-2, 2) if lugares else random.uniform(meio, LARGURA - meio)
+        p.cama = limitar(x, meio + .5, max(meio + 1, LARGURA - meio - .5))
+
+    def emote(self, p, txt, h, sempre=False):
+        """Carinha em ASCII sobre o peixe: no maximo uma por peixe a cada 3 s e tres no aquario."""
+        if not sempre and (self.t - p.ult_som < 3 or sum(len(e[2]) > 1 for e in self.efeitos) >= 3):
+            return
+        p.ult_som = self.t
+        self.efeito(p.x, p.y - p.alto(self.terminal) - .8, txt, h, 0, -.9, 1.4)
+
+    def olho_acordando(self, p):
+        a = p.acordando                       # fechado, entreaberto, pisca, arregalado, pisca, aberto
+        return ("-" if a > 1.25 else "." if a > .95 else "-" if a > .82 else "o" if a > .55
+                else "-" if a > .45 else "o")
+
     def carinho(self, p=None):
         p = p or min(self.peixes, key=lambda q: q.humor)
+        self.acordar(p)
         p.humor = min(100, p.humor + 6)
         p.vy -= 1.2
         self.contas["carinhos"] += 1
@@ -1651,6 +1690,10 @@ class Aquario:
         for p in self.peixes:
             dx, dy = p.x - x, (p.y - y) * 2
             d = math.hypot(dx, dy)
+            if p.sono > 0:                    # dormindo: so quem esta perto do clique acorda
+                if d < 22:
+                    self.acordar(p, susto=True)
+                continue
             # todos se viram para olhar; o curioso vai ver de perto
             p.olhar = [x, y, 4.0 if p.jeito == "curioso" else 2.0]
             if d < 16 and p.jeito != "curioso":
@@ -1689,6 +1732,7 @@ class Aquario:
         self.passar_tempo()
         hora = time.localtime().tm_hour
         self.noite = hora >= HORA_DORMIR or hora < HORA_ACORDAR
+        self.ativo = self.ativo + dt if self.ocioso < 5 else 0.0
         if time.time() - self.segundo >= 1 or self.segundo > time.time():
             self.segundo = time.time()
             self._a_cada_segundo()
@@ -1914,7 +1958,28 @@ class Aquario:
             perigo = abs(p.x - v["x"]) < 18 + meio
         sono = 120 if p.jeito == "preguicoso" else 300
         b = self.brincadeira
-        dormindo = (self.noite or self.ocioso > sono) and not presa and not self.cursor and not perigo
+        if p.sono > 0:
+            if perigo or self.som > .7:
+                self.acordar(p, susto=True)
+            elif presa:
+                self.acordar(p)
+            elif not self.noite and self.ativo > 0:
+                # o dono voltou: cada um acorda no seu tempo (o preguicoso por ultimo).
+                # So passar o mouse nao basta: precisa de um tempo de uso de verdade
+                p.preguica += dt
+                if p.preguica > (90 if p.jeito == "preguicoso" else 40) + (p.matiz * 7919 % 1) * 30:
+                    self.acordar(p)
+            else:
+                p.preguica = 0.0
+        elif (p.acordando <= 0 and self.t >= p.desperto and not presa and not perigo and not p.preso
+              and (self.noite or self.ocioso > sono)):
+            p.sono = .01
+            self.escolher_cama(p)
+        if p.sono > 0:
+            p.sono += dt
+        if p.acordando > 0:
+            p.acordando = max(0.0, p.acordando - dt)
+        dormindo = p.sono > 0
         p.dormindo = dormindo
         if perigo and esp == "baiacu":
             p.inflado = 1.5
@@ -1928,6 +1993,10 @@ class Aquario:
             dx = presa["x"] - p.x
             ax = presa["x"] - math.copysign(meio * .8, dx) if abs(dx) > meio else presa["x"]
             alvo, vel = (ax, presa["y"]), (14.0 if p.jeito == "guloso" else 12.0)
+        elif p.acordando > 0:                 # acordando: fica no lugar, tremendo um pouco
+            alvo, vel = (p.x, p.y), 0.0
+        elif dormindo and p.cama is not None and esp not in ("medusa", "cascudo"):
+            alvo, vel = (p.cama, CHAO - 1.2 - p.alto(self.terminal) * .5), .9
         elif p.olhar and p.jeito == "curioso" and not dormindo:
             ox, oy = p.olhar[:2]              # chega perto para ver o que foi
             alvo, vel = (ox - math.copysign(meio + 2, ox - p.x), oy), 7.0
@@ -1956,7 +2025,7 @@ class Aquario:
             if p.troca_alvo <= 0:
                 p.alvo, p.troca_alvo = (random.uniform(meio, max(meio + 1, LARGURA - meio)), CHAO), random.uniform(5, 12)
             alvo, vel = (p.alvo[0], CHAO), (.5 if dormindo else 3.0)
-        elif (self.cursor and esp != "medusa" and not self.noite
+        elif (self.cursor and esp != "medusa" and not self.noite and not dormindo
               and (p.jeito == "timido" or p.humor > (20 if p.jeito == "curioso" else 40))):
             if p.jeito == "timido":           # se esconde perto do fundo, longe do mouse
                 s = math.copysign(1, p.x - self.cursor[0])
@@ -2040,10 +2109,13 @@ class Aquario:
         p.pisca -= dt
         if p.pisca < -.15:
             p.pisca = random.uniform(2, 6)
-        if dormindo and random.random() < dt * .35:
-            self.efeito(p.x + meio * p.lado, p.y - .8, "z", .6, .4, -.7, 2.5)
+        if dormindo and random.random() < dt * (.22 if p.sono > 25 else .35):
+            self.efeito(p.x + meio * p.lado, p.y - .8, "zZ" if p.sono > 25 else "z", .6, .4, -.7, 2.5)
         if perigo and random.random() < dt * .8:
             self.efeito(p.x, p.y - p.tam, "!", .12, 0, -1.5, .8)
+        if (p.saciedade < 20 and not self.comida and not dormindo and p.acordando <= 0
+                and random.random() < dt / 40):
+            self.emote(p, ":o", .1)
         if com_fome:
             self._comer(p, meio)
 
@@ -2082,10 +2154,12 @@ class Aquario:
                 self.contas["flocos"] += 1
                 p.mastiga = .9
                 boca = p.x + math.copysign(p.meio(self.terminal), c["x"] - p.x)   # a comida esta do lado da boca
-                if self.t - p.ult_som > 1.1:          # um recado por vez, para nao poluir
-                    p.ult_som = self.t
-                    self.efeito(boca, p.y - p.alto(self.terminal) - .6,
-                                tr("yum!") if camarao else random.choice(MASTIGAR), .13, p.lado * .3, -.8, 1.3)
+                if camarao:
+                    self.emote(p, ":P", .02, sempre=True)
+                else:                         # migalhas saindo da boca
+                    for _ in range(random.randint(1, 2)):
+                        self.efeito(boca + p.lado * .3, p.y - .2, random.choice(".:."), .11,
+                                    p.lado * random.uniform(.5, 1.5), random.uniform(-.6, .4), random.uniform(.4, .7))
                 for _ in range(random.randint(1, 2)):
                     self.bolhas.append([boca + random.uniform(-.5, .5), p.y - .4, random.random() * 6, .2])
                 if p.fase > antes:
@@ -2435,7 +2509,10 @@ class Aquario:
         passo = (1.0 if self.terminal else p.tam) * giro
         desce = 1.0 if self.terminal else p.tam * .95
         sat = .35 + .65 * min(1, p.saciedade / 35)      # com fome, a cor desbota
-        olho = "-" if p.dormindo or p.pisca < 0 else "°" if p.saciedade > 15 else "."
+        # espreguicando ao acordar: o corpo treme rapido por um instante
+        tremor = .12 * math.sin(self.t * 48) if p.acordando > 1.0 else 0.0
+        olho = ("-" if p.dormindo or p.pisca < 0 else self.olho_acordando(p) if p.acordando > 0
+                else "°" if p.saciedade > 15 else ".")
         if self.terminal:
             passo, virado = 1.0, (p.vx < 0 if abs(p.vx) > .5 else virado) and not medusa
         sentido = -1 if virado else 1
@@ -2472,7 +2549,7 @@ class Aquario:
                 else:
                     c = cor(matiz + rabo * faixa + .02 * math.sin(self.t * 2 + i),
                             sat, (.60 + .08 * math.sin(self.t * 3 - i * .8)) * luz)
-                x = p.x + (i - (n - 1) / 2) * passo * sentido + balanco
+                x = p.x + (i - (n - 1) / 2) * passo * sentido + balanco + tremor
                 y = p.y + onda + self.som * .9 * math.sin(self.t * 7 + p.matiz * 6) + (j - (alt - 1) / 2) * desce
                 ch = ch.translate(ESPELHO) if virado else ch
                 if halo:
@@ -3268,6 +3345,9 @@ class Janela:
         if a and a[8]:                        # leva o peixe junto com o mouse
             p = a[8]
             if a[4] or abs(e.x_root - a[0]) + abs(e.y_root - a[1]) > 4:
+                if not a[4]:                  # acabou de ser pego
+                    self.aq.acordar(p, por=90)
+                    self.aq.emote(p, "o_O", .12, sempre=True)
                 a[4], p.preso = True, True
                 x, y = self.celula(e)
                 meio = p.meio()
@@ -3293,7 +3373,7 @@ class Janela:
             p.preso, self.arrasto = False, None
             p.vx, p.vy = limitar(p.vx, -12, 12), limitar(p.vy, -6, 6)
             p.humor = min(100, p.humor + 1)
-            self.aq.efeito(p.x, p.y - p.alto() - .8, tr("uhul!"), .55, 0, -.9, 1.2)
+            self.aq.emote(p, "\\o/", .55, sempre=True)
             return
         if a[5] and a[4]:
             self.esticar(e.x_root - a[0], e.y_root - a[1])
@@ -4636,7 +4716,6 @@ EN.update({
     "Não achei a cidade (há internet?)": "City not found (is the internet on?)",
     "A internet voltou!": "The internet is back!", "A internet caiu": "The internet is down",
     "pega-pega!": "tag!", "Mensagem: ": "Message: ", "%s cresceu!": "%s grew!", "[sem internet]": "[no internet]",
-    "uhul!": "wheee!", "yum!": "yum!", "nhac": "nom", "*nham*": "*nom*",
     # atualizacao e erros
     "o arquivo baixado não é do Aquário ASCII": "the downloaded file is not ASCII Aquarium",
     "não reconheci o arquivo do GitHub": "couldn't recognize the file from GitHub",
@@ -4767,8 +4846,6 @@ def aplicar_idioma(idioma):
         RECADOS[:] = [tr(n) for n in RECADOS]
         for i, l in enumerate(LEMBRETES_PRONTOS):
             LEMBRETES_PRONTOS[i] = [tr(l[0])] + l[1:]
-        global MASTIGAR
-        MASTIGAR = tuple(tr(m) for m in MASTIGAR)
     x, botoes = 2.5, []
     for texto, acao in ((tr("[alimentar]"), "alimentar"), (tr("[carinho]"), "carinho"),
                         ("[-]", "-"), ("[+]", "+"), ("[menu]", "menu")):
