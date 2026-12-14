@@ -189,7 +189,7 @@ class Vida(Base):
         for p in self.a.peixes:
             p.saciedade, p.jeito = 100, "curioso"
         self.a.ocioso = 0
-        for _ in range(40):                   # a e b passam 40 s lado a lado
+        for _ in range(200):                  # a e b passam 200 s lado a lado
             a.x, a.y, b.x, b.y, c.x = 20, 8, 22, 8, aq.LARGURA - 3
             self.a.relacoes()
         self.assertIs(self.a.melhor_amigo(a), b)

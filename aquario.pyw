@@ -25,7 +25,7 @@ import zlib
 from functools import lru_cache
 from pathlib import Path
 
-VERSAO = "1.8.0"                  # suba a cada envio ao GitHub: e o que o atualizador compara
+VERSAO = "1.8.1"                  # suba a cada envio ao GitHub: e o que o atualizador compara
 REPOSITORIO = "gustavo-B-bueno/aquario-ascii-ptbr"
 
 # ----------------------------------------------------------------- idioma
@@ -1394,9 +1394,9 @@ class Aquario:
         for i, p in enumerate(acordados):
             for q in acordados[i + 1:]:
                 perto = abs(p.x - q.x) < 8 and abs(p.y - q.y) < 3
-                if perto:                     # tempo juntos vira amizade (devagar: ~30 s ja e amigo)
+                if perto:                     # tempo juntos vira amizade: ~2,5 min perto ja e amigo
                     for a, b in ((p, q), (q, p)):
-                        a.amigos[b.id] = min(100.0, a.amigos.get(b.id, 0) + 1)
+                        a.amigos[b.id] = min(100.0, a.amigos.get(b.id, 0) + .2)
                 if p.amigos.get(q.id, 0) >= self.AMIGO:
                     par = tuple(sorted((p.id, q.id)))
                     if perto:
