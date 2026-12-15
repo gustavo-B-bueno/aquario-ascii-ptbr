@@ -212,6 +212,33 @@ class Vida(Base):
         self.assertIn(b.id, aq.Peixe(a.dados()).amigos)
         self.rodar(20)                        # tudo junto rodando sem erro
 
+    @mock.patch.object(aq, "HORA_DORMIR", 25)     # de noite eles ignoram o mouse
+    @mock.patch.object(aq, "HORA_ACORDAR", 0)
+    def test_mouse_e_confianca(self):
+        self.adultos(3)
+        manso, medio, arisco = self.a.peixes
+        manso.confianca, medio.confianca, arisco.confianca = 90, 50, 10
+        for p in self.a.peixes:
+            p.saciedade, p.humor, p.jeito = 100, 90, "guloso"
+            p.x, p.y = 30, 8
+        self.a.cursor = (34, 8)
+        self.rodar(2)                         # mouse parado: o manso fica mais perto que o medio
+        dist = lambda p: abs(p.x - 34)
+        self.assertLess(dist(manso), dist(medio))
+        self.assertGreater(dist(arisco), dist(manso))
+        x = 34                                # sacode: todos se espalham e confiam menos
+        for k in range(20):
+            x += 6 if k % 2 else -6
+            self.a.cursor = (x, 8)
+            self.a.passo(1 / 30)
+        self.assertGreater(self.a.espanto, self.a.t)
+        self.assertLess(manso.confianca, 90)
+        self.assertTrue(any(e[2] == "!!" for e in self.a.efeitos))
+        antes = arisco.confianca
+        self.a.carinho(arisco)
+        self.assertGreater(arisco.confianca, antes)
+        self.assertEqual(aq.Peixe(arisco.dados()).confianca, arisco.confianca)
+
     def test_clique_acorda_quem_esta_perto(self):
         self.dormir_todos()
         perto, longe = self.a.peixes[0], self.a.peixes[1]

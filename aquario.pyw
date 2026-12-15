@@ -25,7 +25,7 @@ import zlib
 from functools import lru_cache
 from pathlib import Path
 
-VERSAO = "1.8.1"                  # suba a cada envio ao GitHub: e o que o atualizador compara
+VERSAO = "1.9.0"                  # suba a cada envio ao GitHub: e o que o atualizador compara
 REPOSITORIO = "gustavo-B-bueno/aquario-ascii-ptbr"
 
 # ----------------------------------------------------------------- idioma
@@ -474,6 +474,9 @@ class Peixe:
         self.pais = str(d.get("pais") or "")[:40]
         pid = d.get("pais_id")
         self.pais_id = [x for x in pid if isinstance(x, str)][:2] if isinstance(pid, list) else []
+        # confianca no dono: decide quem chega perto do mouse e quem foge dele
+        self.confianca = _numero(d.get("confianca"), 35 if self.jeito == "timido" else 50, 0, 100)
+        self.ult_carinho = _numero(d.get("ult_carinho"), time.time(), 0, 1e11)
         am = d.get("amigos")                  # id de outro peixe -> afinidade (0 a 100)
         self.amigos = ({k: _numero(v, 0, 0, 100) for k, v in list(am.items())[:12] if isinstance(k, str)}
                        if isinstance(am, dict) else {})
@@ -500,7 +503,7 @@ class Peixe:
     def dados(self):
         return {k: getattr(self, k) for k in
                 ("id", "nome", "especie", "jeito", "matiz", "corpo", "xp", "saciedade", "humor", "ajuste", "nasceu",
-                 "lendario", "pais", "pais_id", "amigos")}
+                 "lendario", "pais", "pais_id", "amigos", "confianca", "ult_carinho")}
 
     @property
     def fase(self):
@@ -1185,6 +1188,9 @@ class Aquario:
         self.cpu, self.mem, self.ocioso, self.som = None, None, 0.0, 0.0
         self.ativo = 0.0                      # ha quantos segundos o dono esta mexendo no PC
         self.territorios = {}                 # enfeite -> id do peixe que cuida dele
+        # o mouse: velocidade, ha quanto tempo esta parado e sustos por sacudir
+        self.cursor_ant, self.cursor_vel, self.parado = None, 0.0, 0.0
+        self.rastro, self.espanto = [], 0.0
         self.encontros = {}                   # par de amigos -> ultima vez que estavam juntos
         self.online, self.ritmo, self.calor = True, .5, 0.0
         self.ult_save, self.salvou, self.segundo = 0.0, True, 0.0
@@ -1325,13 +1331,13 @@ class Aquario:
             self.comida.append({"x": limitar(x + random.uniform(-2.5, 2.5), 1, LARGURA - 1),
                                 "y": random.uniform(.6, 1.8), "f": random.random() * 6,
                                 "vida": 40.0, "c": random.choice("o°.o:"),
-                                "h": random.uniform(.08, .13)})
+                                "h": random.uniform(.08, .13), "manual": manual})
 
     def dar_camarao(self):
         if not self.gastar(PRECO_CAMARAO):
             return False
         self.comida.append({"x": LARGURA * random.uniform(.2, .8), "y": 1.0, "f": random.random() * 6,
-                            "vida": 60.0, "c": "&", "h": .02, "camarao": True})
+                            "vida": 60.0, "c": "&", "h": .02, "camarao": True, "manual": True})
         self.contas["camaroes"] += 1
         return True
 
@@ -1481,6 +1487,57 @@ class Aquario:
             return (ex + math.sin(t * .35 + p.matiz * 6) * 6, CHAO - 3 - p.alto(self.terminal)), 2.8
         return None
 
+    # -- o mouse
+    def confiar(self, p, quanto):
+        p.confianca = limitar(p.confianca + quanto, 0, 100)
+
+    def ler_mouse(self, dt):
+        """Velocidade do cursor, tempo parado e sacudidas (vai e volta rapido)."""
+        c = self.cursor
+        if not c or not self.cursor_ant or dt <= 0:
+            self.cursor_ant, self.cursor_vel, self.parado = c, 0.0, 0.0
+            self.rastro = []
+            return
+        dx, dy = c[0] - self.cursor_ant[0], c[1] - self.cursor_ant[1]
+        self.cursor_ant = c
+        self.cursor_vel += (math.hypot(dx, dy * 2) / dt - self.cursor_vel) * min(1, dt * 8)
+        self.parado = self.parado + dt if self.cursor_vel < 1.5 else 0.0
+        self.rastro = [x for x in self.rastro if self.t - x[0] < .7] + [(self.t, dx)]
+        trocas = sum(1 for a, b in zip(self.rastro, self.rastro[1:]) if a[1] * b[1] < 0 and abs(b[1]) > .4)
+        andou = sum(abs(x[1]) for x in self.rastro)
+        if trocas >= 3 and andou > 25 and self.t > self.espanto:
+            self.sacudiu(c)
+
+    def sacudiu(self, c):
+        self.espanto, self.rastro = self.t + 4, []
+        for p in self.peixes:
+            if p.dormindo or p.preso or abs(p.x - c[0]) > 30:
+                continue
+            p.vx += math.copysign(8, p.x - c[0])
+            p.vy += random.uniform(-2, 2)
+            self.confiar(p, -3)
+            self.emote(p, "!!", .0)
+
+    def com_mouse(self, p, meio):
+        """Para onde o mouse leva este peixe (ou None): depende da confianca nele."""
+        c = self.cursor
+        if not c or p.especie == "medusa" or p.dormindo or self.noite:
+            return None
+        lado = math.copysign(1, p.x - c[0]) or 1
+        if self.t < self.espanto:             # sacudiu: todo mundo longe
+            return (limitar(c[0] + lado * 25, meio, LARGURA - meio), p.y + random.uniform(-.5, .5)), 9.0
+        perto = abs(p.x - c[0]) < 16 and abs(p.y - c[1]) < 6
+        if p.confianca < 30:                  # arisco: so quer distancia
+            return ((p.x + lado * 12, CHAO - 2.5), 6.0) if perto else None
+        i = self.peixes.index(p)
+        if self.parado > .8 and p.humor > 20:  # parado: os mansos chegam bem perto, aos poucos
+            dist = meio + (1.3 if p.confianca >= 65 else 4.5)
+            return (c[0] + math.cos(i * 2.4 + self.t * .4) * dist,
+                    c[1] + math.sin(i * 2.4 + self.t * .6) * 2), (4.5 if p.confianca >= 65 else 3.5)
+        if 1.5 <= self.cursor_vel < 25 and (p.jeito == "curioso" or p.confianca >= 65):
+            return (c[0] + lado * (meio + 6), c[1] + (i % 3 - 1) * 1.5), 5.0   # seguem de longe, do seu lado
+        return None
+
     def emote(self, p, txt, h, sempre=False):
         """Carinha em ASCII sobre o peixe: no maximo uma por peixe a cada 3 s e tres no aquario."""
         if not sempre and (self.t - p.ult_som < 3 or sum(len(e[2]) > 1 for e in self.efeitos) >= 3):
@@ -1496,6 +1553,8 @@ class Aquario:
     def carinho(self, p=None):
         p = p or min(self.peixes, key=lambda q: q.humor)
         self.acordar(p)
+        self.confiar(p, 6)
+        p.ult_carinho = time.time()
         amigo = self.melhor_amigo(p)          # o melhor amigo vem querer carinho tambem
         if amigo and not amigo.dormindo and not amigo.preso:
             amigo.ciume = (p.id, self.t + 4)
@@ -1759,6 +1818,10 @@ class Aquario:
 
     def _a_cada_segundo(self):
         self.relacoes()
+        agora = time.time()
+        for p in self.peixes:                 # dois dias sem carinho: a confianca cai devagar
+            if agora - p.ult_carinho > 2 * 86400:
+                p.confianca = max(5.0, p.confianca - 2 / 86400)
         self._sessao()
         self._lembrar(time.time())
         agora = time.time()
@@ -1855,6 +1918,7 @@ class Aquario:
     def passo(self, dt):
         dt = min(dt, .1)
         self.t += dt
+        self.ler_mouse(dt)
         self.passar_tempo()
         hora = time.localtime().tm_hour
         self.noite = hora >= HORA_DORMIR or hora < HORA_ACORDAR
@@ -2153,17 +2217,8 @@ class Aquario:
             alvo, vel = (p.alvo[0], CHAO), (.5 if dormindo else 3.0)
         elif not dormindo and esp != "medusa" and (social := self.social(p, meio)):
             alvo, vel = social
-        elif (self.cursor and esp != "medusa" and not self.noite and not dormindo
-              and (p.jeito == "timido" or p.humor > (20 if p.jeito == "curioso" else 40))):
-            if p.jeito == "timido":           # se esconde perto do fundo, longe do mouse
-                s = math.copysign(1, p.x - self.cursor[0])
-                alvo, vel = (p.x + s * 12, CHAO - 2.5), 7.0
-            else:
-                i = self.peixes.index(p)      # cada um para num lugar em volta do mouse
-                perto = 1.5 if p.jeito == "curioso" else 3
-                alvo = (self.cursor[0] + math.cos(i * 2.4 + self.t * .5) * (meio + perto),
-                        self.cursor[1] + math.sin(i * 2.4 + self.t * .7) * 2.2)
-                vel = 7.5 if p.jeito == "curioso" else 6.0
+        elif (mouse := self.com_mouse(p, meio)):
+            alvo, vel = mouse
         elif self.juntos and ESPECIES[esp][4] and not dormindo:
             i = self.peixes.index(p)          # formacao em fileiras atras do alvo comum
             k = min(1.0, LARGURA / 60)
@@ -2281,6 +2336,8 @@ class Aquario:
 
                 self.contas["flocos"] += 1
                 p.mastiga = .9
+                if c.get("manual"):                       # comeu o que voce deu
+                    self.confiar(p, .4)
                 boca = p.x + math.copysign(p.meio(self.terminal), c["x"] - p.x)   # a comida esta do lado da boca
                 if camarao:
                     self.emote(p, ":P", .02, sempre=True)
@@ -3473,8 +3530,9 @@ class Janela:
         if a and a[8]:                        # leva o peixe junto com o mouse
             p = a[8]
             if a[4] or abs(e.x_root - a[0]) + abs(e.y_root - a[1]) > 4:
-                if not a[4]:                  # acabou de ser pego
+                if not a[4]:                  # acabou de ser pego: um sustinho
                     self.aq.acordar(p, por=90)
+                    self.aq.confiar(p, -1.5)
                     self.aq.emote(p, "o_O", .12, sempre=True)
                 a[4], p.preso = True, True
                 x, y = self.celula(e)
@@ -3613,6 +3671,9 @@ class Janela:
              None, "disabled")
         if terr:
             item(g, tr("Cuida de: %s") % ENFEITES[terr][0].lower(), None, "disabled")
+        item(g, tr("Confiança em você: %s") % tr("alta (manso)" if p.confianca >= 65 else
+                                                 "baixa (arisco)" if p.confianca < 30 else "média"),
+             None, "disabled")
         item(g, tr("Renomear %s...") % p.nome, lambda: self.renomear(p))
         item(g, tr("Aumentar %s") % p.nome, lambda: aq.redimensionar(p, .1))
         item(g, tr("Diminuir %s") % p.nome, lambda: aq.redimensionar(p, -.1))
@@ -4860,7 +4921,8 @@ EN.update({
     "Fazer carinho": "Pet", "Dar um camarão": "Give a shrimp", "Abrir a garrafa!": "Open the bottle!",
     "Limpar a água (%d%% suja)": "Clean the water (%d%% dirty)", "Podar as algas (%d%% altas)": "Trim the plants (%d%% overgrown)",
     "Melhor amigo: %s": "Best friend: %s", "%s ainda não tem amigos": "%s has no friends yet",
-    "Cuida de: %s": "Guards: %s",
+    "Cuida de: %s": "Guards: %s", "Confiança em você: %s": "Trusts you: %s",
+    "alta (manso)": "a lot (tame)", "baixa (arisco)": "little (skittish)", "média": "somewhat",
     "Instalar a versão %s": "Install version %s", "Peixes": "Fish", "Ovo: nasce em %d min": "Egg: hatches in %d min",
     "Renomear %s...": "Rename %s...", "Aumentar %s": "Make %s bigger", "Diminuir %s": "Make %s smaller",
     "Soltar %s no mar...": "Release %s into the sea...", "Enviar %s a um amigo...": "Send %s to a friend...",
