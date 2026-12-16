@@ -25,7 +25,7 @@ import zlib
 from functools import lru_cache
 from pathlib import Path
 
-VERSAO = "1.10.0"                  # suba a cada envio ao GitHub: e o que o atualizador compara
+VERSAO = "1.10.1"                  # suba a cada envio ao GitHub: e o que o atualizador compara
 REPOSITORIO = "gustavo-B-bueno/aquario-ascii-ptbr"
 
 # ----------------------------------------------------------------- idioma
@@ -123,7 +123,7 @@ CONFIG_PADRAO = {"pos": None, "escala": 1.0, "fundo": "transparente",
                  "tema": "recife", "cardume": True, "comida_auto": [], "cidade": None,
                  "reacoes": None, "fps": 30, "fps_revisto": False, "borda_auto": True, "letras_nitidas": True, "agua": "salgada", "chao": "areia",
                  "algas": "medias", "tipos_alga": ["fita", "arbusto", "folha"], "efeitos": None,
-                 "atualizar_auto": True, "ult_verificacao": 0, "lembretes": None, "atalhos": True,
+                 "atualizar_auto": True, "instalar_sozinho": False, "ult_verificacao": 0, "lembretes": None, "atalhos": True,
                  "idioma": None}
 # texto, a cada quantos minutos (ou "HH:MM" para todo dia), ligado
 LEMBRETES_PRONTOS = [["Beber água", 60, False], ["Alongar e levantar", 120, False],
@@ -3925,6 +3925,7 @@ class Janela:
         item(c, "Procurando..." if self.atualizador.ocupado else "Procurar agora",
              lambda: self.atualizador.procurar(True), "disabled" if self.atualizador.ocupado else "normal")
         caixa(c, "Procurar sozinho uma vez por dia", cfg["atualizar_auto"], liga("atualizar_auto"))
+        caixa(c, "Instalar sozinho, sempre que abrir", cfg["instalar_sozinho"], liga("instalar_sozinho"))
         anterior = arquivo_anterior()
         if anterior.exists():
             c.add_separator()
@@ -4447,7 +4448,10 @@ class Janela:
         """Chamado a cada 2 s: dispara a busca diaria e trata a resposta."""
         at, cfg = self.atualizador, self.aq.config
         dia = time.time() - cfg["ult_verificacao"] > 86400
-        if cfg["atualizar_auto"] and dia and self.aq.t > 30 and not at.ocupado and not at.resposta:
+        ao_abrir = cfg["instalar_sozinho"] and not getattr(self, "procurou_ao_abrir", False) and self.aq.t > 5
+        if ((ao_abrir or (cfg["atualizar_auto"] and dia and self.aq.t > 30))
+                and not at.ocupado and not at.resposta):
+            self.procurou_ao_abrir = True
             cfg["ult_verificacao"] = int(time.time())
             at.procurar(False)
         resposta, at.resposta = at.resposta, None
@@ -4455,7 +4459,10 @@ class Janela:
             return
         if resposta[0] == "nova":
             texto = tr("Versão %s disponível") % nome_versao(resposta[1])
-            if at.manual:
+            if cfg["instalar_sozinho"] and not at.manual:   # sem perguntar: baixa, troca e reabre
+                self.aq.avisar(tr("Atualizando para a versão %s...") % nome_versao(resposta[1]))
+                self.instalar()
+            elif at.manual:
                 self.perguntar_instalar(resposta)
             else:
                 self.aq.avisar(texto + tr(", veja no menu"))
@@ -5028,6 +5035,8 @@ EN.update({
     "Ctrl+Alt+A  alimentar": "Ctrl+Alt+A  feed", "Ctrl+Alt+H  esconder e mostrar": "Ctrl+Alt+H  hide and show",
     "Ctrl+Alt+M  abrir o menu": "Ctrl+Alt+M  open the menu", "  (em uso por outro programa)": "  (used by another program)",
     "Atualização": "Updates", "Procurando...": "Searching...", "Procurar agora": "Check now",
+    "Instalar sozinho, sempre que abrir": "Install by itself every time it starts",
+    "Atualizando para a versão %s...": "Updating to version %s...",
     "Procurar sozinho uma vez por dia": "Check automatically once a day",
     "Voltar para a versão anterior...": "Go back to the previous version...", "Salvar e sair": "Save and quit",
     # caixas de dialogo

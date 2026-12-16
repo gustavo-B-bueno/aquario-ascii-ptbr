@@ -12,8 +12,10 @@ An animated aquarium made only of text characters that lives in a corner of your
 
 The [latest release](../../releases/latest) has two files. Pick one:
 
-- **`AquarioASCII.exe`:** the easiest. Double-click and you're done, nothing to install.
+- **`AquarioASCII.exe`:** the easiest. Double-click and you're done: nothing to install, not even Python, which comes inside it. Direct link, always the newest version: [AquarioASCII.exe](../../releases/latest/download/AquarioASCII.exe).
 - **`aquario.pyw`:** smaller and starts faster. Double-click it. You need Python 3.8 or newer, with **tcl/tk and IDLE** checked during installation.
+
+Every new version becomes a release by itself, so the link above always downloads the latest. To have the aquarium update itself every time it starts, turn on **Settings > Update > Install by itself every time it starts**.
 
 Windows may warn that the `.exe` comes from an unknown publisher. That happens because it doesn't have a paid digital signature. All the code is open here in the repository.
 
