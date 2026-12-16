@@ -110,7 +110,11 @@ jobs:
           $dest = "portatil/AquarioASCII"
           Invoke-WebRequest "https://www.python.org/ftp/python/$v/python-$v-embed-amd64.zip" -OutFile emb.zip
           Expand-Archive emb.zip "$dest/python"
-          Copy-Item "$base/DLLs/_tkinter.pyd", "$base/DLLs/tcl86t.dll", "$base/DLLs/tk86t.dll" "$dest/python/"
+          Copy-Item "$base/DLLs/_tkinter.pyd" "$dest/python/"
+          foreach ($d in Get-ChildItem "$base/DLLs/*.dll") {     # tcl, tk e o que mais o _tkinter usar
+            if (-not (Test-Path "$dest/python/$($d.Name)")) { Copy-Item $d.FullName "$dest/python/" }
+          }
+          Get-ChildItem "$dest/python/*.dll" | ForEach-Object { Write-Output "dll: $($_.Name)" }
           Copy-Item "$base/Lib/tkinter" "$dest/python/Lib/tkinter" -Recurse
           Copy-Item "$base/tcl" "$dest/python/tcl" -Recurse
           Remove-Item "$dest/python/Lib/tkinter/test", "$dest/python/Lib/tkinter/__pycache__" -Recurse -ErrorAction SilentlyContinue
