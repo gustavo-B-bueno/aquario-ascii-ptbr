@@ -8,7 +8,7 @@ name: Lançamento
 on:
   push:
     branches: [main]
-    paths: [aquario.pyw]
+    paths: [aquario.pyw, .github/workflows/lancamento.yml]
   release:
     types: [published]
   workflow_dispatch:
@@ -34,7 +34,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PEDIDA: ${{ github.event.release.tag_name || github.event.inputs.tag }}
         run: |
-          V=$(sed -n 's/^VERSAO = "\(.*\)"/\1/p' aquario.pyw)
+          V=$(sed -n 's/^VERSAO = "\([^"]*\)".*/\1/p' aquario.pyw)
           TAG="${PEDIDA:-v$V}"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           if [ "${{ github.event_name }}" = "push" ] && gh release view "$TAG" >/dev/null 2>&1; then
