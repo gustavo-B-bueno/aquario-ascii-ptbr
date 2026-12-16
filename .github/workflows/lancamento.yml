@@ -64,10 +64,29 @@ jobs:
         run: python -m unittest
       - name: Monta o .exe
         if: steps.v.outputs.pular != '1'
+        shell: pwsh
         run: |
-          python -m pip install pyinstaller
+          # bootloader compilado aqui mesmo: o que vem pronto no pip e usado por muito
+          # malware, e alguns antivirus (Kaspersky) apagam qualquer .exe feito com ele
+          $env:PYINSTALLER_COMPILE_BOOTLOADER = "1"
+          python -m pip install --no-binary pyinstaller pyinstaller
           python aquario.pyw --icone icone.ico
-          pyinstaller --onefile --windowed --name AquarioASCII --icon icone.ico aquario.pyw
+          $v = (Select-String -Path aquario.pyw -Pattern '^VERSAO = "([^"]*)"').Matches[0].Groups[1].Value
+          $n = ($v.Split(".") + @("0", "0", "0"))[0..3] -join ", "
+          @"
+          VSVersionInfo(ffi=FixedFileInfo(filevers=($n), prodvers=($n)), kids=[
+            StringFileInfo([StringTable('041604B0', [
+              StringStruct('CompanyName', 'Gustavo B. Bueno'),
+              StringStruct('FileDescription', 'Aquario ASCII - peixes na area de trabalho'),
+              StringStruct('FileVersion', '$v'),
+              StringStruct('InternalName', 'AquarioASCII'),
+              StringStruct('LegalCopyright', 'MIT - github.com/gustavo-B-bueno/aquario-ascii-ptbr'),
+              StringStruct('OriginalFilename', 'AquarioASCII.exe'),
+              StringStruct('ProductName', 'Aquario ASCII'),
+              StringStruct('ProductVersion', '$v')])]),
+            VarFileInfo([VarStruct('Translation', [1046, 1200])])])
+          "@ | Set-Content -Encoding utf8 versao.txt
+          pyinstaller --onefile --windowed --name AquarioASCII --icon icone.ico --version-file versao.txt aquario.pyw
       - name: Testa se o .exe abre
         if: steps.v.outputs.pular != '1'
         shell: bash
