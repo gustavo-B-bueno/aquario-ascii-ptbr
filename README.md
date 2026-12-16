@@ -10,14 +10,23 @@ Um aquário animado, feito só de caracteres, que mora no canto da área de trab
 
 ## Baixar
 
-Na página da [última versão](../../releases/latest) há dois arquivos. Escolha um:
+Na página da [última versão](../../releases/latest) há três opções. Todas são o mesmo aquário:
 
-- **`AquarioASCII.exe`:** o mais fácil. Dois cliques e pronto: não precisa instalar nada, nem o Python, que já vem dentro dele. Link direto, sempre da versão mais nova: [AquarioASCII.exe](../../releases/latest/download/AquarioASCII.exe).
-- **`aquario.pyw`:** mais leve e abre mais rápido. Dê dois cliques. Precisa do Python 3.8 ou mais novo, com a opção **tcl/tk and IDLE** marcada na instalação.
+| Arquivo | Para quem | Precisa de |
+| --- | --- | --- |
+| [`AquarioASCII.exe`](../../releases/latest/download/AquarioASCII.exe) | o mais fácil: dois cliques e pronto | nada (o Python já vem dentro) |
+| [`AquarioASCII-portatil.zip`](../../releases/latest/download/AquarioASCII-portatil.zip) | quem tem antivírus que reclama do `.exe` | nada: descompacte e abra **Abrir o Aquario.cmd** |
+| [`aquario.pyw`](../../releases/latest/download/aquario.pyw) | o mais leve, para quem já tem Python | Python 3.8 ou mais novo, com **tcl/tk and IDLE** marcado na instalação |
 
-As versões novas viram release sozinhas (as grandes na hora, as correções todo domingo), então o link acima sempre baixa a mais recente. Para o aquário se atualizar sozinho toda vez que abrir, ligue **Ajustes → Atualização → Instalar sozinho, sempre que abrir**.
+Os links acima sempre baixam a versão mais nova: as versões grandes saem na hora e as correções todo domingo. Para o aquário se atualizar sozinho toda vez que abrir, ligue **Ajustes → Atualização → Instalar sozinho, sempre que abrir**.
 
-O Windows pode avisar que o `.exe` é de um editor desconhecido. Isso acontece porque ele não tem assinatura digital paga. O código é todo aberto aqui no repositório.
+### Sobre antivírus
+
+Alguns antivírus, como o Kaspersky, podem apagar o `.exe` logo depois do download, chamando-o de `HEUR:Trojan.Python.Agent.gen`. É um **falso positivo**, uma suspeita por semelhança, não um vírus conhecido. O que pesa é a soma de coisas que o aquário faz por motivos inocentes: ele se atualiza trocando o próprio `.exe`, pode abrir com o Windows, captura a tela (para a foto e o GIF), percebe cliques do mouse fora da janela (para os peixes reagirem) e é um programa Python empacotado, sem assinatura digital paga. A explicação completa está em [Antivírus](docs/FUNCOES.md#antivírus).
+
+O código é todo aberto aqui, e o `.exe` é montado pelo próprio GitHub a partir dele. Se o seu antivírus reclamar, use a **versão portátil** ou o **`aquario.pyw`**: eles não são executáveis empacotados. A portátil traz o Python oficial do python.org, assinado pela Python Software Foundation.
+
+O Windows também pode avisar que o `.exe` é de um editor desconhecido, pelo mesmo motivo da falta de assinatura paga.
 
 ## Como usar
 
@@ -32,6 +41,8 @@ O Windows pode avisar que o `.exe` é de um editor desconhecido. Isso acontece p
 | Ctrl+Alt+A | Alimentar |
 | Ctrl+Alt+H | Esconder e mostrar |
 | Ctrl+Alt+M | Abrir o menu |
+
+O guia completo, com cada função explicada, está em **[docs/FUNCOES.md](docs/FUNCOES.md)**.
 
 ## O menu
 
@@ -52,6 +63,8 @@ O Windows pode avisar que o `.exe` é de um editor desconhecido. Isso acontece p
 - Cada um tem um jeito: curioso, tímido, guloso, brincalhão ou preguiçoso
 - Dois adultos felizes botam um ovo. O filhote mistura as cores dos pais e herda a espécie e o jeito de um deles. Às vezes nasce um lendário
 - Brincam de pega-pega, empurram a bolinha e atravessam o anel
+- Dormem de verdade (passar o mouse não acorda), fazem amizades, defendem território, sentem ciúme, confiam mais ou menos em você e aprendem o horário em que você costuma alimentar
+- Se expressam com carinhas em ASCII, como `\o/`, `^-^` e `>:(`
 
 **Visitantes**
 
@@ -124,7 +137,9 @@ Em `.aquario-ascii`, dentro da sua pasta de usuário. O programa grava a cada 30
 
 - `py -m unittest` roda os testes da simulação, sem abrir janela.
 - `py janela_windows.py` abre o aquário de verdade no Windows por alguns segundos e testa bandeja, atalhos, captura de tela e GIF.
-- A cada envio, o GitHub roda os testes no Linux e no Windows. Ao publicar uma release no GitHub, ele monta o `.exe` e anexa o `.exe` e o `.pyw` a ela.
+- `py bench_windows.py` mede no Windows quanto custa cada camada do desenho num aquário largo.
+- A cada envio, o GitHub roda os testes no Linux e no Windows, abre o aquário de verdade e mede o desempenho.
+- Releases: quando a `VERSAO` vira uma versão cheia (x.y.0), o GitHub monta na hora o `.exe` e a versão portátil e publica com o `.pyw`. Correções (x.y.1…) são publicadas todo domingo. O botão **Run workflow** em Actions → Lançamento publica a versão atual na hora.
 
 ## Inspiração
 

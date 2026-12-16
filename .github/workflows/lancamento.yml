@@ -99,6 +99,41 @@ jobs:
         if: steps.v.outputs.pular != '1'
         shell: bash
         run: dist/AquarioASCII.exe status
+      - name: Monta a versão portátil (Python oficial + aquario.pyw, sem .exe empacotado)
+        if: steps.v.outputs.pular != '1'
+        shell: pwsh
+        run: |
+          # o Python "embeddable" do python.org vem assinado pela Python Software Foundation;
+          # o tkinter nao vem nele, entao copiamos do Python instalado no runner
+          $v = python -c "import sys; print('%d.%d.%d' % sys.version_info[:3])"
+          $base = python -c "import sys; print(sys.base_prefix)"
+          $dest = "portatil/AquarioASCII"
+          Invoke-WebRequest "https://www.python.org/ftp/python/$v/python-$v-embed-amd64.zip" -OutFile emb.zip
+          Expand-Archive emb.zip "$dest/python"
+          Copy-Item "$base/DLLs/_tkinter.pyd", "$base/DLLs/tcl86t.dll", "$base/DLLs/tk86t.dll" "$dest/python/"
+          Copy-Item "$base/Lib/tkinter" "$dest/python/Lib/tkinter" -Recurse
+          Copy-Item "$base/tcl" "$dest/python/tcl" -Recurse
+          Remove-Item "$dest/python/Lib/tkinter/test", "$dest/python/Lib/tkinter/__pycache__" -Recurse -ErrorAction SilentlyContinue
+          $pth = (Get-ChildItem "$dest/python/python*._pth")[0].FullName
+          Add-Content $pth "Lib"
+          Copy-Item aquario.pyw "$dest/"
+          Set-Content "$dest/Abrir o Aquario.cmd" '@start "" "%~dp0python\pythonw.exe" "%~dp0aquario.pyw"' -Encoding ascii
+          @"
+          Aquario ASCII - versao portatil
+          ===============================
+          De dois cliques em "Abrir o Aquario.cmd". Nao precisa instalar nada.
+
+          A pasta python\ e o Python oficial (python.org, assinado pela
+          Python Software Foundation). O programa e o arquivo aquario.pyw,
+          que pode ser lido e conferido em qualquer editor de texto.
+
+          Codigo e documentacao: https://github.com/gustavo-B-bueno/aquario-ascii-ptbr
+          "@ | Set-Content "$dest/LEIA-ME.txt" -Encoding utf8
+          & "$dest/python/python.exe" -c "import tkinter; r = tkinter.Tk(); r.destroy(); print('tkinter ok')"
+          if ($LASTEXITCODE) { exit 1 }
+          & "$dest/python/python.exe" "$dest/aquario.pyw" status
+          if ($LASTEXITCODE) { exit 1 }
+          Compress-Archive -Path "$dest" -DestinationPath AquarioASCII-portatil.zip
       - name: Publica a release
         if: steps.v.outputs.pular != '1'
         uses: softprops/action-gh-release@v2
@@ -110,4 +145,5 @@ jobs:
           make_latest: true
           files: |
             dist/AquarioASCII.exe
+            AquarioASCII-portatil.zip
             aquario.pyw

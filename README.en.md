@@ -10,14 +10,23 @@ An animated aquarium made only of text characters that lives in a corner of your
 
 ## Download
 
-The [latest release](../../releases/latest) has two files. Pick one:
+The [latest release](../../releases/latest) has three options. They are all the same aquarium:
 
-- **`AquarioASCII.exe`:** the easiest. Double-click and you're done: nothing to install, not even Python, which comes inside it. Direct link, always the newest version: [AquarioASCII.exe](../../releases/latest/download/AquarioASCII.exe).
-- **`aquario.pyw`:** smaller and starts faster. Double-click it. You need Python 3.8 or newer, with **tcl/tk and IDLE** checked during installation.
+| File | For | Needs |
+| --- | --- | --- |
+| [`AquarioASCII.exe`](../../releases/latest/download/AquarioASCII.exe) | the easiest: double-click and you're done | nothing (Python comes inside) |
+| [`AquarioASCII-portatil.zip`](../../releases/latest/download/AquarioASCII-portatil.zip) | if your antivirus complains about the `.exe` | nothing: unzip and open **Abrir o Aquario.cmd** |
+| [`aquario.pyw`](../../releases/latest/download/aquario.pyw) | the lightest, if you already have Python | Python 3.8 or newer, with **tcl/tk and IDLE** checked during installation |
 
-New versions become releases by themselves (big ones right away, fixes every Sunday), so the link above always downloads the latest. To have the aquarium update itself every time it starts, turn on **Settings > Update > Install by itself every time it starts**.
+The links above always download the newest version: big versions come out right away and fixes every Sunday. To have the aquarium update itself every time it starts, turn on **Settings > Updates > Install by itself every time it starts**.
 
-Windows may warn that the `.exe` comes from an unknown publisher. That happens because it doesn't have a paid digital signature. All the code is open here in the repository.
+### About antivirus
+
+Some antivirus programs, like Kaspersky, may delete the `.exe` right after the download, calling it `HEUR:Trojan.Python.Agent.gen`. It is a **false positive**, a suspicion based on similarity, not a known virus. What tips it over is the sum of things the aquarium does for innocent reasons: it updates itself by replacing its own `.exe`, can start with Windows, captures the screen (for the photo and GIF), notices mouse clicks outside its window (so fish can react) and is a packed Python program without a paid digital signature. The full explanation is in [Antivirus](docs/FEATURES.md#antivirus).
+
+All the code is open here, and the `.exe` is built by GitHub itself from it. If your antivirus complains, use the **portable version** or **`aquario.pyw`**: they are not packed executables. The portable version ships the official Python from python.org, signed by the Python Software Foundation.
+
+Windows may also warn that the `.exe` comes from an unknown publisher, for the same reason: no paid signature.
 
 The program picks English or Portuguese from your Windows language. You can change it in **Settings > Idioma / Language**.
 
@@ -34,6 +43,8 @@ The program picks English or Portuguese from your Windows language. You can chan
 | Ctrl+Alt+A | Feed |
 | Ctrl+Alt+H | Hide and show |
 | Ctrl+Alt+M | Open the menu |
+
+The full guide, with every feature explained, is in **[docs/FEATURES.md](docs/FEATURES.md)**.
 
 ## The menu
 
@@ -54,6 +65,8 @@ The program picks English or Portuguese from your Windows language. You can chan
 - Each one has a personality: curious, shy, greedy, playful or lazy
 - Two happy adults lay an egg. The baby blends its parents' colors and inherits one parent's species and personality. Sometimes a legendary fish is born
 - They play tag, push the ball around and swim through the ring
+- They really sleep (hovering doesn't wake them), make friends, guard territory, get jealous, trust you more or less, and learn when you usually feed them
+- They express themselves with ASCII faces like `\o/`, `^-^` and `>:(`
 
 **Visitors**
 
@@ -126,7 +139,9 @@ In `.aquario-ascii`, inside your user folder. The program saves every 30 seconds
 
 - `py -m unittest` runs the simulation tests without opening a window.
 - `py janela_windows.py` opens the real aquarium on Windows for a few seconds and tests the tray icon, shortcuts, screen capture and GIF.
-- On every push, GitHub runs the tests on Linux and Windows. Publishing a release on GitHub builds the `.exe` and attaches the `.exe` and `.pyw` to it.
+- `py bench_windows.py` measures on Windows how much each drawing layer costs in a wide aquarium.
+- On every push, GitHub runs the tests on Linux and Windows, opens the real aquarium and measures performance.
+- Releases: when `VERSAO` becomes a full version (x.y.0), GitHub builds the `.exe` and the portable version right away and publishes them with the `.pyw`. Fixes (x.y.1…) are published every Sunday. The **Run workflow** button in Actions → Lançamento publishes the current version right away.
 
 The code and its comments are in Portuguese; the user interface is available in both languages.
 
