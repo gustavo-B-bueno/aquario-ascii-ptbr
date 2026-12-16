@@ -68,8 +68,15 @@ jobs:
         run: |
           # bootloader compilado aqui mesmo: o que vem pronto no pip e usado por muito
           # malware, e alguns antivirus (Kaspersky) apagam qualquer .exe feito com ele
-          $env:PYINSTALLER_COMPILE_BOOTLOADER = "1"
-          python -m pip install --no-binary pyinstaller pyinstaller
+          python -m pip download --no-binary :all: --no-deps pyinstaller -d fonte
+          tar -xzf (Get-ChildItem fonte/pyinstaller-*.tar.gz)[0].FullName
+          $pasta = (Get-ChildItem -Directory pyinstaller-*)[0].FullName
+          Push-Location "$pasta/bootloader"
+          python ./waf all --target-arch=64bit
+          if ($LASTEXITCODE) { exit 1 }
+          Pop-Location
+          python -m pip install $pasta
+          if ($LASTEXITCODE) { exit 1 }
           python aquario.pyw --icone icone.ico
           $v = (Select-String -Path aquario.pyw -Pattern '^VERSAO = "([^"]*)"').Matches[0].Groups[1].Value
           $n = ($v.Split(".") + @("0", "0", "0"))[0..3] -join ", "
