@@ -1,14 +1,17 @@
 name: Lançamento
 
 # Monta o AquarioASCII.exe e publica a release com o .exe e o .pyw.
-# - Sozinho: a cada push no main que muda a VERSAO do aquario.pyw
-#   (cria a tag vX.Y.Z; se a release dessa versão já existe, não faz nada).
-# - Ao publicar uma release à mão, ou rodando à mão com a tag.
+# - Versão "cheia" (1.11.0, 1.12.0...): sai na hora do push no main.
+# - Correções (1.11.1, 1.11.2...): vão só para o .pyw na hora; todo domingo,
+#   se a versão atual ainda não tem release, ela sai juntando a semana.
+# - Também ao publicar uma release à mão, ou rodando à mão com a tag.
 # Assim o link .../releases/latest/download/AquarioASCII.exe é sempre o mais novo.
 on:
   push:
     branches: [main]
     paths: [aquario.pyw, .github/workflows/lancamento.yml]
+  schedule:
+    - cron: "17 18 * * 0"          # domingo, 15h17 em Brasília
   release:
     types: [published]
   workflow_dispatch:
@@ -27,6 +30,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.release.tag_name || github.event.inputs.tag || github.sha }}
+          fetch-depth: 0
       - name: Descobre a versão
         id: v
         shell: bash
@@ -37,11 +41,20 @@ jobs:
           V=$(sed -n 's/^VERSAO = "\([^"]*\)".*/\1/p' aquario.pyw)
           TAG="${PEDIDA:-v$V}"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          if [ "${{ github.event_name }}" = "push" ] && gh release view "$TAG" >/dev/null 2>&1; then
-            echo "A release $TAG já existe: nada a fazer."
-            echo "pular=1" >> "$GITHUB_OUTPUT"
-          fi
           test "${TAG#v}" = "$V" || { echo "A tag $TAG não bate com a VERSAO $V"; exit 1; }
+          EVENTO="${{ github.event_name }}"
+          if [ "$EVENTO" = "push" ] || [ "$EVENTO" = "schedule" ]; then
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              echo "A release $TAG já existe: nada a fazer."; echo "pular=1" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            if [ "$EVENTO" = "push" ] && [ "${V##*.}" != "0" ]; then
+              echo "$V é correção: sai no domingo."; echo "pular=1" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+          fi
+          # notas: as mudanças desde a última release
+          ANTERIOR=$(gh release view --json tagName -q .tagName 2>/dev/null || true)
+          { echo "Mudanças desde ${ANTERIOR:-o começo}:"; echo
+            git log ${ANTERIOR:+$ANTERIOR..}HEAD --no-merges --format='- %s' -- aquario.pyw | head -40; } > notas.md
       - uses: actions/setup-python@v5
         if: steps.v.outputs.pular != '1'
         with:
@@ -66,7 +79,7 @@ jobs:
           tag_name: ${{ steps.v.outputs.tag }}
           target_commitish: ${{ github.sha }}
           name: Aquário ASCII ${{ steps.v.outputs.tag }}
-          body: ${{ github.event.head_commit.message || '' }}
+          body_path: notas.md
           make_latest: true
           files: |
             dist/AquarioASCII.exe

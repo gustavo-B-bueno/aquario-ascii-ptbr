@@ -15,7 +15,7 @@ Na página da [última versão](../../releases/latest) há dois arquivos. Escolh
 - **`AquarioASCII.exe`:** o mais fácil. Dois cliques e pronto: não precisa instalar nada, nem o Python, que já vem dentro dele. Link direto, sempre da versão mais nova: [AquarioASCII.exe](../../releases/latest/download/AquarioASCII.exe).
 - **`aquario.pyw`:** mais leve e abre mais rápido. Dê dois cliques. Precisa do Python 3.8 ou mais novo, com a opção **tcl/tk and IDLE** marcada na instalação.
 
-Cada versão nova vira uma release sozinha, então o link acima sempre baixa a mais recente. Para o aquário se atualizar sozinho toda vez que abrir, ligue **Ajustes → Atualização → Instalar sozinho, sempre que abrir**.
+As versões novas viram release sozinhas (as grandes na hora, as correções todo domingo), então o link acima sempre baixa a mais recente. Para o aquário se atualizar sozinho toda vez que abrir, ligue **Ajustes → Atualização → Instalar sozinho, sempre que abrir**.
 
 O Windows pode avisar que o `.exe` é de um editor desconhecido. Isso acontece porque ele não tem assinatura digital paga. O código é todo aberto aqui no repositório.
 
