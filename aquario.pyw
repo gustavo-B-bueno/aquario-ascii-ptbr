@@ -25,7 +25,7 @@ import zlib
 from functools import lru_cache
 from pathlib import Path
 
-VERSAO = "1.10.1"                  # suba a cada envio ao GitHub: e o que o atualizador compara
+VERSAO = "1.10.2"                  # suba a cada envio ao GitHub: e o que o atualizador compara
 REPOSITORIO = "gustavo-B-bueno/aquario-ascii-ptbr"
 
 # ----------------------------------------------------------------- idioma
@@ -729,29 +729,42 @@ def trocar_exe(conteudo):
 
 # ------------------------------------------------------------ icone e imagens
 def icone_ico():
-    """Icone do programa (um peixinho laranja), desenhado aqui mesmo, em 16, 32 e 48 px."""
-    imagens = []
-    for t in (16, 32, 48):
+    """Icone do programa (um peixinho laranja), desenhado aqui mesmo, de 16 a 256 px.
+    Os grandes servem para a area de trabalho e o Explorer em icones grandes."""
+    def ponto(u, v):
+        if math.hypot(u - .7, v - .45) <= .055:
+            return (255, 255, 255, 255)                                    # olho
+        if (((u - .56) / .3) ** 2 + ((v - .5) / .2) ** 2 <= 1               # corpo
+                or (.12 <= u <= .3 and abs(v - .5) <= (.3 - u) * 1.3)):    # rabo
+            return (36, 140 + int(60 * (1 - v)), 255, 255)                 # laranja (BGRA)
+        if math.hypot(u - .5, v - .5) <= .5:
+            return (110 - int(70 * v), 60 - int(30 * v), 12, 255)          # agua azul
+        return (0, 0, 0, 0)
+
+    def linha(t, y, amostras):                # uma linha de pixels, com bordas suavizadas
         px = bytearray()
-        for y in range(t - 1, -1, -1):        # o BMP do icone guarda de baixo para cima
-            for x in range(t):
-                u, v = (x + .5) / t, (y + .5) / t
-                d = math.hypot(u - .5, v - .5)
-                corpo = ((u - .56) / .3) ** 2 + ((v - .5) / .2) ** 2 <= 1
-                rabo = .12 <= u <= .3 and abs(v - .5) <= (.3 - u) * 1.3
-                olho = math.hypot(u - .7, v - .45) <= .055
-                if olho:
-                    c = (255, 255, 255, 255)
-                elif corpo or rabo:
-                    c = (36, 140 + int(60 * (1 - v)), 255, 255)            # laranja (BGRA)
-                elif d <= .5:
-                    c = (110 - int(70 * v), 60 - int(30 * v), 12, 255)    # agua azul
-                else:
-                    c = (0, 0, 0, 0)
-                px += bytes(c)
+        for x in range(t):
+            soma = [0, 0, 0, 0]
+            for i in range(amostras):
+                for j in range(amostras):
+                    c = ponto((x + (i + .5) / amostras) / t, (y + (j + .5) / amostras) / t)
+                    for k in range(3):
+                        soma[k] += c[k] * c[3]
+                    soma[3] += c[3]
+            a = soma[3] / amostras ** 2
+            px += bytes([round(soma[k] / soma[3]) if soma[3] else 0 for k in range(3)] + [round(a)])
+        return px
+
+    imagens = []
+    for t in (16, 24, 32, 48, 64, 128, 256):
+        n = 1 if t <= 16 else 3
+        if t == 256:                          # o de 256 vai em PNG, como o Windows espera
+            imagens.append((0, fazer_png(t, t, b"".join(linha(t, y, n) for y in range(t)), alfa=True)))
+            continue
+        px = b"".join(linha(t, y, n) for y in range(t - 1, -1, -1))   # BMP: de baixo para cima
         mascara = bytes(((t + 31) // 32 * 4) * t)
         cab = struct.pack("<IiiHHIIiiII", 40, t, t * 2, 1, 32, 0, len(px) + len(mascara), 0, 0, 0, 0)
-        imagens.append((t, cab + bytes(px) + mascara))
+        imagens.append((t, cab + px + mascara))
     saida = struct.pack("<HHH", 0, 1, len(imagens))
     inicio = 6 + 16 * len(imagens)
     for t, dados in imagens:
@@ -772,16 +785,19 @@ def arquivo_icone():
         return None
 
 
-def fazer_png(w, h, bgra):
+def fazer_png(w, h, bgra, alfa=False):
     """PNG a partir de pixels BGRA, de cima para baixo, so com a biblioteca padrao."""
-    rgb = bytearray(w * h * 3)
-    rgb[0::3], rgb[1::3], rgb[2::3] = bgra[2::4], bgra[1::4], bgra[0::4]
-    passo = w * 3
+    n = 4 if alfa else 3
+    rgb = bytearray(w * h * n)
+    rgb[0::n], rgb[1::n], rgb[2::n] = bgra[2::4], bgra[1::4], bgra[0::4]
+    if alfa:
+        rgb[3::4] = bgra[3::4]
+    passo = w * n
     linhas = b"".join(b"\0" + bytes(rgb[i * passo:(i + 1) * passo]) for i in range(h))
 
     def bloco(tipo, dados):
         return struct.pack(">I", len(dados)) + tipo + dados + struct.pack(">I", zlib.crc32(tipo + dados) & 0xFFFFFFFF)
-    return (b"\x89PNG\r\n\x1a\n" + bloco(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+    return (b"\x89PNG\r\n\x1a\n" + bloco(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6 if alfa else 2, 0, 0, 0))
             + bloco(b"IDAT", zlib.compress(linhas, 6)) + bloco(b"IEND", b""))
 
 

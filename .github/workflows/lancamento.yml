@@ -17,8 +17,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag da release (ex.: v1.6.0)"
-        required: true
+        description: "Tag de uma release que já existe, para remontar (ex.: v1.6.0). Vazio: publica a versão atual do main"
+        required: false
+        default: ""
 
 permissions:
   contents: write

@@ -647,7 +647,8 @@ class Imagens(unittest.TestCase):
 
     def test_icone(self):
         ico = aq.icone_ico()
-        self.assertEqual(ico[:6], b"\0\0\1\0\3\0")
+        self.assertEqual(ico[:6], b"\0\0\1\0\7\0")      # 7 tamanhos, de 16 a 256
+        self.assertIn(b"\x89PNG", ico)               # o de 256 em PNG com transparencia
 
 
 class Ingles(unittest.TestCase):
