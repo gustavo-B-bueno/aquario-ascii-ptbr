@@ -25,7 +25,7 @@ import zlib
 from functools import lru_cache
 from pathlib import Path
 
-VERSAO = "1.9.0"                  # suba a cada envio ao GitHub: e o que o atualizador compara
+VERSAO = "1.10.0"                  # suba a cada envio ao GitHub: e o que o atualizador compara
 REPOSITORIO = "gustavo-B-bueno/aquario-ascii-ptbr"
 
 # ----------------------------------------------------------------- idioma
@@ -498,6 +498,7 @@ class Peixe:
         # vida social (so enquanto o aquario esta aberto): (id do outro, ate quando)
         self.com = self.persegue = self.ciume = None
         self.segue_pais = self.ronda_ovo = self.patrulha = self.calma = 0.0
+        self.explora, self.soneca, self.soneca_dia = (0.0, 0.0), 0.0, -1
         self.tam = self.tamanho_alvo()
 
     def dados(self):
@@ -1288,6 +1289,9 @@ class Aquario:
         self.sujeira = _numero(e.get("sujeira"), 0, 0, 100)
         self.mato = _numero(e.get("mato"), 0, 0, 100)
         self.coruja = e.get("coruja") is True
+        rf = e.get("refeicoes")               # [hora do dia em minutos, posicao 0-1, dia] das ultimas
+        self.refeicoes = ([x for x in rf if isinstance(x, list) and len(x) == 3
+                           and all(isinstance(v, (int, float)) for v in x)][-40:] if isinstance(rf, list) else [])
         self.ultimo_ovo = _numero(e.get("ultimo_ovo"), 0, 0, 1e11)
         o = e.get("ovo")
         self.ovo = None
@@ -1307,7 +1311,8 @@ class Aquario:
             "estado": {"moedas": self.moedas, "contas": self.contas, "conquistas": self.conquistas,
                        "vistos": sorted(self.vistos), "temas": sorted(self.temas),
                        "enfeites": self.enfeites, "brinquedos": self.brinquedos, "historico": self.historico, "sujeira": self.sujeira, "mato": self.mato,
-                       "coruja": self.coruja, "ultimo_ovo": self.ultimo_ovo, "ovo": self.ovo}})
+                       "coruja": self.coruja, "ultimo_ovo": self.ultimo_ovo, "ovo": self.ovo,
+                       "refeicoes": self.refeicoes}})
 
     def passar_tempo(self):
         agora = time.time()
@@ -1327,6 +1332,12 @@ class Aquario:
         x = LARGURA * random.uniform(.2, .8) if x is None else x
         if manual and time.localtime().tm_hour < 4:
             self.coruja = True
+        if manual:                            # os peixes lembram a hora e o lugar
+            h = time.localtime()
+            dia = int(time.time() // 86400)
+            ult = self.refeicoes[-1] if self.refeicoes else None
+            if not ult or ult[2] != dia or abs(ult[0] - (h.tm_hour * 60 + h.tm_min)) > 20:
+                self.refeicoes = (self.refeicoes + [[h.tm_hour * 60 + h.tm_min, round(x / LARGURA, 3), dia]])[-40:]
         for _ in range(min(n, 40 - len(self.comida))):
             self.comida.append({"x": limitar(x + random.uniform(-2.5, 2.5), 1, LARGURA - 1),
                                 "y": random.uniform(.6, 1.8), "f": random.random() * 6,
@@ -1361,7 +1372,7 @@ class Aquario:
         if p.sono <= 0 and p.acordando <= 0:
             p.desperto = max(p.desperto, self.t + por)
             return
-        p.sono, p.preguica, p.dormindo = 0.0, 0.0, False
+        p.sono, p.preguica, p.dormindo, p.soneca = 0.0, 0.0, False, 0.0
         p.desperto = max(p.desperto, self.t + por)
         if susto:                             # acorda de uma vez, de olho arregalado
             p.acordando = .45
@@ -1437,7 +1448,15 @@ class Aquario:
         for p in acordados:
             if p.com and t > p.com[1]:
                 p.com = None
-            ocupado = p.com or t < p.segue_pais or t < p.ronda_ovo or t < p.patrulha
+            momento = self.momento()
+            if (momento == "tarde" and p.soneca_dia != int(time.time() // 86400) and not p.preso
+                    and p.especie not in ("medusa",) and random.random() < (1 / 300 if p.jeito == "preguicoso"
+                                                                             else 1 / 1500)):
+                p.soneca_dia = int(time.time() // 86400)   # um cochilo por tarde, no maximo
+                p.sono, p.soneca = .01, t + random.uniform(120, 300)
+                self.escolher_cama(p)
+                continue
+            ocupado = p.com or t < p.segue_pais or t < p.ronda_ovo or t < p.patrulha or t < p.explora[1]
             if ocupado or random.random() > .06:
                 continue
             amigo = self.melhor_amigo(p)
@@ -1451,10 +1470,21 @@ class Aquario:
                 p.patrulha = t + random.uniform(8, 15)
             elif amigo and not amigo.dormindo and sorte < .65:
                 p.com = (amigo.id, t + random.uniform(8, 20))
+            elif momento == "manha" and sorte < .85:          # de manha: explorar os cantinhos
+                lugares = [a[0] for a in self.alguns_algas()] + [
+                    self.x_enfeite(k) for k, e in self.enfeites.items() if e.get("visivel") and k in ENFEITES]
+                if lugares:
+                    p.explora = (random.choice(lugares) + random.uniform(-2, 2), t + random.uniform(6, 12))
 
     def social(self, p, meio):
         """Para onde a vida social leva este peixe agora (ou None)."""
         t = self.t
+        espera = self.esperando_comida()
+        if espera is not None and p.especie not in ("cascudo",):   # sabem que a comida vem ai
+            i = self.peixes.index(p)
+            if random.random() < .0015:
+                self.emote(p, ":o", .1)
+            return (espera + (i % 5 - 2) * 3 + math.sin(t + i) * 1.2, 2.2 + (i // 5) * 1.6), 4.0
         for campo in ("persegue", "ciume"):
             v = getattr(p, campo)
             if v and t < v[1]:
@@ -1481,6 +1511,9 @@ class Aquario:
             if q and not q.dormindo:          # lado a lado com o amigo
                 return (q.x - q.lado * .4, q.y + (1.1 if p.id < q.id else -1.1)), 6.0
             p.com = None
+        if t < p.explora[1]:                  # fucando perto da alga ou do enfeite
+            return (p.explora[0] + math.sin(t * 1.3 + p.matiz * 9) * 1.5,
+                    CHAO - 1.6 - p.alto(self.terminal) * .5 + math.sin(t * .9) * .6), 3.0
         k = self.territorio_de(p)
         if k and t < p.patrulha:
             ex = self.x_enfeite(k)
@@ -1537,6 +1570,33 @@ class Aquario:
         if 1.5 <= self.cursor_vel < 25 and (p.jeito == "curioso" or p.confianca >= 65):
             return (c[0] + lado * (meio + 6), c[1] + (i % 3 - 1) * 1.5), 5.0   # seguem de longe, do seu lado
         return None
+
+    # -- rotina: horario de comida aprendido e momentos do dia
+    def horarios_comida(self):
+        """Horarios em que voce costuma alimentar: 3 dias diferentes na mesma meia hora."""
+        achados = []
+        for m, _, _ in sorted(self.refeicoes):
+            dias = {d for mm, _, d in self.refeicoes if abs(mm - m) <= 15}
+            if len(dias) >= 3 and all(abs(m - a) > 45 for a in achados):
+                achados.append(sorted(mm for mm, _, d in self.refeicoes if abs(mm - m) <= 15)[len(dias) // 2])
+        return achados
+
+    def esperando_comida(self):
+        """Faltam ate 10 min para um horario de comida? Devolve onde esperar (x) ou None."""
+        if self.comida:
+            return None
+        h = time.localtime()
+        agora = h.tm_hour * 60 + h.tm_min
+        for m in self.horarios_comida():
+            if 0 <= (m - agora) % 1440 <= 10:
+                xs = [x for mm, x, _ in self.refeicoes if abs(mm - m) <= 15]
+                return sum(xs) / len(xs) * LARGURA
+        return None
+
+    def momento(self):
+        h = time.localtime().tm_hour
+        return ("manha" if HORA_ACORDAR <= h < 11 else "tarde" if 13 <= h < 16
+                else "noitinha" if 19 <= h < HORA_DORMIR else "")
 
     def emote(self, p, txt, h, sempre=False):
         """Carinha em ASCII sobre o peixe: no maximo uma por peixe a cada 3 s e tres no aquario."""
@@ -2153,6 +2213,10 @@ class Aquario:
                 self.acordar(p, susto=True)
             elif presa:
                 self.acordar(p)
+            elif p.soneca:                    # cochilo da tarde: acorda sozinho na hora dele
+                if self.t > p.soneca:
+                    p.soneca = 0.0
+                    self.acordar(p)
             elif not self.noite and self.ativo > 0:
                 # o dono voltou: cada um acorda no seu tempo (o preguicoso por ultimo).
                 # So passar o mouse nao basta: precisa de um tempo de uso de verdade
@@ -2259,6 +2323,9 @@ class Aquario:
             alvo, vel = p.alvo, (.9 if dormindo else (2.4 + p.humor * .03) * (.8 + .4 * self.ritmo))
             if p.jeito == "preguicoso":
                 vel *= .7
+            if self.momento() == "noitinha" and not dormindo:   # fim do dia: mais agitados
+                vel *= 1.25
+                p.troca_alvo = min(p.troca_alvo, 6)
         if esp == "medusa":                   # sobe em impulsos
             alvo = (alvo[0], alvo[1] - 2.5 * math.sin(self.t * 1.6 + p.matiz * 9))
         vel *= ESPECIES[esp][3] if not perigo else 1
@@ -3666,6 +3733,9 @@ class Janela:
             falta = max(1, math.ceil((aq.ovo["nasce"] - time.time()) / 60))
             item(g, tr("Ovo: nasce em %d min") % falta, None, "disabled")
         g.add_separator()
+        horas = aq.horarios_comida()
+        item(g, tr("Esperam comida às %s") % ", ".join("%d:%02d" % divmod(m, 60) for m in horas) if horas
+             else tr("Ainda aprendendo seus horários de comida"), None, "disabled")
         amigo, terr = aq.melhor_amigo(p), aq.territorio_de(p)
         item(g, tr("Melhor amigo: %s") % amigo.nome if amigo else tr("%s ainda não tem amigos") % p.nome,
              None, "disabled")
@@ -4921,7 +4991,8 @@ EN.update({
     "Fazer carinho": "Pet", "Dar um camarão": "Give a shrimp", "Abrir a garrafa!": "Open the bottle!",
     "Limpar a água (%d%% suja)": "Clean the water (%d%% dirty)", "Podar as algas (%d%% altas)": "Trim the plants (%d%% overgrown)",
     "Melhor amigo: %s": "Best friend: %s", "%s ainda não tem amigos": "%s has no friends yet",
-    "Cuida de: %s": "Guards: %s", "Confiança em você: %s": "Trusts you: %s",
+    "Cuida de: %s": "Guards: %s", "Esperam comida às %s": "They expect food at %s",
+    "Ainda aprendendo seus horários de comida": "Still learning your feeding times", "Confiança em você: %s": "Trusts you: %s",
     "alta (manso)": "a lot (tame)", "baixa (arisco)": "little (skittish)", "média": "somewhat",
     "Instalar a versão %s": "Install version %s", "Peixes": "Fish", "Ovo: nasce em %d min": "Egg: hatches in %d min",
     "Renomear %s...": "Rename %s...", "Aumentar %s": "Make %s bigger", "Diminuir %s": "Make %s smaller",

@@ -223,9 +223,17 @@ class Vida(Base):
             p.x, p.y = 30, 8
         self.a.cursor = (34, 8)
         self.rodar(2)                         # mouse parado: o manso fica mais perto que o medio
-        dist = lambda p: abs(p.x - 34)
-        self.assertLess(dist(manso), dist(medio))
-        self.assertGreater(dist(arisco), dist(manso))
+
+        def raio(p):                          # o maior afastamento do lugar escolhido em volta do mouse
+            t0, r = self.a.t, 0
+            for k in range(40):
+                self.a.t = t0 + k * .4
+                alvo = self.a.com_mouse(p, p.meio())
+                r = max(r, abs(alvo[0][0] - 34)) if alvo else 99
+            self.a.t = t0
+            return r
+        self.assertLess(raio(manso), raio(medio))
+        self.assertGreater(abs(arisco.x - 34), abs(manso.x - 34))
         x = 34                                # sacode: todos se espalham e confiam menos
         for k in range(20):
             x += 6 if k % 2 else -6
@@ -238,6 +246,33 @@ class Vida(Base):
         self.a.carinho(arisco)
         self.assertGreater(arisco.confianca, antes)
         self.assertEqual(aq.Peixe(arisco.dados()).confianca, arisco.confianca)
+
+    def test_rotina(self):
+        self.assertEqual(self.a.horarios_comida(), [])
+        self.a.refeicoes = [[12 * 60 + 30, .3, 100], [12 * 60 + 35, .3, 101], [12 * 60 + 25, .4, 102],
+                            [19 * 60, .7, 101]]
+        self.assertEqual(self.a.horarios_comida(), [12 * 60 + 30])   # 3 dias na mesma meia hora
+        falso = time.struct_time((2026, 12, 16, 12, 24, 0, 2, 350, 0))
+        with mock.patch.object(aq.time, "localtime", return_value=falso):
+            x = self.a.esperando_comida()      # 6 min antes: esperam no lugar de sempre
+            self.assertAlmostEqual(x / aq.LARGURA, (.3 + .3 + .4) / 3, places=3)
+            self.a.comida.append({"x": 1})
+            self.assertIsNone(self.a.esperando_comida())
+            self.a.comida.clear()
+        self.a.refeicoes = []                 # alimentar a mao entra na memoria (uma vez por refeicao)
+        self.a.alimentar(10)
+        self.a.alimentar(12)
+        self.assertEqual(len(self.a.refeicoes), 1)
+        self.a.alimentar(manual=False)
+        self.assertEqual(len(self.a.refeicoes), 1)
+        self.a.comida.clear()
+        self.adultos(1)                       # cochilo: acorda sozinho, mesmo com o dono ativo
+        p = self.a.peixes[0]
+        p.sono, p.soneca, self.a.ocioso = .01, self.a.t + 2, 0
+        self.rodar(1)
+        self.assertTrue(p.dormindo)
+        self.rodar(4)
+        self.assertFalse(p.dormindo)
 
     def test_clique_acorda_quem_esta_perto(self):
         self.dormir_todos()
