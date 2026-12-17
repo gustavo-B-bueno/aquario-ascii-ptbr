@@ -20,6 +20,19 @@ Ideias combinadas para as próximas versões, em ordem. Cada etapa vira uma vers
 - [ ] **4.2 Cartão do peixe (★★).** Imagem com o desenho do peixe, idade, melhor amigo, confiança, comida preferida e momentos marcantes, para salvar ou mandar a alguém. Fica para o fim porque aproveita a comida preferida, a idade e o resto que entrar antes.
 - [ ] **2.1 Truques (★★★).** Só os peixes mansos aprendem. Desenhar um círculo com o mouse perto de um deles faz ele dar uma volta, e um clique duplo faz ele saltar. Depois de 5 repetições, o truque fica aprendido e ele passa a fazer sozinho de vez em quando. É a mais trabalhosa, deixada por último.
 
+## Novas espécies
+
+Desenhos virados para a direita; o comprimento cresce com a idade.
+
+- [ ] **Tiktaalik** ($80). O "peixe com patas" pré-histórico: `>~=:=:=:=_°_>`, com perninhas `/  /` embaixo que alternam com `|  |` ao andar. Anda no fundo e de vez em quando sobe e põe a cabeça para fora da água para respirar.
+- [ ] **Náutilo** ($65). Concha em espiral `( @  )°~~~`, com tentáculos que ondulam. Nada de ré e em impulsos, com a concha na frente. De dia fica no fundo e à noite sobe para perto da superfície.
+- [ ] **Betta.** `}}}=(°>`, com a cauda longa ondulando. Sempre adota um território e nunca divide; abre as nadadeiras antes do `>:(` quando alguém chega perto.
+- [ ] **Moreia.** `~^~^~^~°>`. Mora dentro do castelo ou da âncora, quase sempre só com a cabeça para fora, e dá um bote rápido na comida que passa perto.
+- [ ] **Axolote.** `>~=(°w°)`. Anda devagar no fundo, sempre sorrindo. Já nasce manso (confiança alta) e chega perto do mouse desde o primeiro dia.
+- [ ] **Celacanto.** `>={:::}°>`, com as nadadeiras lobadas aparecendo embaixo. Às vezes fica parado de cabeça para baixo, como o real. Com o tiktaalik e o náutilo, forma o trio pré-histórico da conquista **"Museu vivo"**.
+- [ ] **Peixe-voador.** `>-=°>`, com asas `\ /` que abrem no salto. De vez em quando salta para fora da água, plana alguns caracteres e cai com um respingo. Antes do salto, o nível da água baixa um pouco, como nos eventos, para o salto caber na janela, e depois volta.
+- [ ] **Peixe-anjo.** Alto e triangular (`<(  °>`, com `/|` em cima e `\|` embaixo). Desliza devagar e gosta de ficar perto das algas.
+
 ## Fora por agora
 
 Ideias discutidas e deixadas de lado, para não serem esquecidas:
