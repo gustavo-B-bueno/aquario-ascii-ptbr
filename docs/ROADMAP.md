@@ -40,14 +40,14 @@ Mais formas de ganhar, para não depender só do foco. Meta: quem cuida do aquá
 
 Desenhos virados para a direita; o comprimento cresce com a idade.
 
-- [ ] **Tiktaalik** ($80). O "peixe com patas" pré-histórico: `>~=:=:=:=_°_>`, com perninhas `/  /` embaixo que alternam com `|  |` ao andar. Anda no fundo e de vez em quando sobe e põe a cabeça para fora da água para respirar.
-- [ ] **Náutilo** ($65). Concha em espiral `( @  )°~~~`, com tentáculos que ondulam. Nada de ré e em impulsos, com a concha na frente. De dia fica no fundo e à noite sobe para perto da superfície.
-- [ ] **Betta.** `}}}=(°>`, com a cauda longa ondulando. Sempre adota um território e nunca divide; abre as nadadeiras antes do `>:(` quando alguém chega perto.
-- [ ] **Moreia.** `~^~^~^~°>`. Mora dentro do castelo ou da âncora, quase sempre só com a cabeça para fora, e dá um bote rápido na comida que passa perto.
-- [ ] **Axolote.** `>~=(°w°)`. Anda devagar no fundo, sempre sorrindo. Já nasce manso (confiança alta) e chega perto do mouse desde o primeiro dia.
-- [ ] **Celacanto.** `>={:::}°>`, com as nadadeiras lobadas aparecendo embaixo. Às vezes fica parado de cabeça para baixo, como o real. Com o tiktaalik e o náutilo, forma o trio pré-histórico da conquista **"Museu vivo"**.
-- [ ] **Peixe-voador.** `>-=°>`, com asas `\ /` que abrem no salto. De vez em quando salta para fora da água, plana alguns caracteres e cai com um respingo. Antes do salto, o nível da água baixa um pouco, como nos eventos, para o salto caber na janela, e depois volta.
-- [ ] **Peixe-anjo.** Alto e triangular (`<(  °>`, com `/|` em cima e `\|` embaixo). Desliza devagar e gosta de ficar perto das algas.
+- [x] **Tiktaalik** ($80). O "peixe com patas" pré-histórico: `>~=:=:=:=_°_>`, com perninhas `/  /` embaixo que alternam com `|  |` ao andar. Anda no fundo e de vez em quando sobe e põe a cabeça para fora da água para respirar.
+- [x] **Náutilo** ($65). Concha em espiral `( @  )°~~~`, com tentáculos que ondulam. Nada de ré e em impulsos, com a concha na frente. De dia fica no fundo e à noite sobe para perto da superfície.
+- [x] **Betta.** `}}}=(°>`, com a cauda longa ondulando. Sempre adota um território e nunca divide; abre as nadadeiras antes do `>:(` quando alguém chega perto.
+- [x] **Moreia.** `~^~^~^~°>`. Mora dentro do castelo ou da âncora, quase sempre só com a cabeça para fora, e dá um bote rápido na comida que passa perto.
+- [x] **Axolote.** `>~=(°w°)`. Anda devagar no fundo, sempre sorrindo. Já nasce manso (confiança alta) e chega perto do mouse desde o primeiro dia.
+- [x] **Celacanto.** `>={:::}°>`, com as nadadeiras lobadas aparecendo embaixo. Às vezes fica parado de cabeça para baixo, como o real. Com o tiktaalik e o náutilo, forma o trio pré-histórico da conquista **"Museu vivo"**.
+- [x] **Peixe-voador.** `>-=°>`, com asas `\ /` que abrem no salto. De vez em quando salta para fora da água, plana alguns caracteres e cai com um respingo. Antes do salto, o nível da água baixa um pouco, como nos eventos, para o salto caber na janela, e depois volta.
+- [x] **Peixe-anjo.** Alto e triangular (`<(  °>`, com `/|` em cima e `\|` embaixo). Desliza devagar e gosta de ficar perto das algas.
 
 ## Estruturas
 
@@ -55,9 +55,9 @@ Enfeites novos, cada um com um jeito próprio de os peixes usarem.
 
 - [ ] **Pedra porosa de bolhas.** Solta uma coluna de bolhas; os brincalhões entram na corrente, são levados para cima e repetem.
 - [ ] **Túnel de pedra.** Os peixes entram por um lado e saem pelo outro; os tímidos se escondem dentro quando o mouse é sacudido; às vezes dois brincam de esconde-esconde.
-- [ ] **Navio naufragado.** Grande e meio torto, com janelinhas por onde os peixes espiam. Casa ideal da moreia.
+- [x] **Navio naufragado.** Grande e meio torto, com janelinhas por onde os peixes espiam. Casa ideal da moreia.
 - [ ] **Ostra com pérola.** Abre e fecha devagar; às vezes aparece uma pérola, que vai para a Coleção e rende moedas. Os curiosos rondam quando ela está aberta.
-- [ ] **Espelho.** Os peixes param para ver o reflexo, desenhado invertido; o betta briga com ele.
+- [x] **Espelho.** Os peixes param para ver o reflexo, desenhado invertido; o betta briga com ele.
 - [ ] **Fonte termal.** Solta bolhas quentes; nas noites frias da cidade escolhida, os peixes se juntam em volta.
 - [ ] **Farol submarino.** À noite acende e projeta um cone de luz que atrai os peixes acordados (e o plâncton, quando existir).
 - [ ] **Sino submerso.** Balança e solta um anel de bolhas no fim de cada sessão de foco; às vezes um peixe esbarra nele.
@@ -79,7 +79,7 @@ Enfeites novos, cada um com um jeito próprio de os peixes usarem.
 - [ ] **Páscoa.** Ovinhos coloridos escondidos no fundo, para achar com o mouse.
 - [ ] **Álbum na Coleção.** As fotos e GIFs tirados ficam numa galeria dentro do aquário, com a data.
 - [ ] **Tema claro.** Água e letras pensadas para papel de parede claro.
-- [ ] **Criar o peixe na compra.** Ao comprar, escolher entre **Surpresa** (sorteado, como hoje) e **Escolher...**, que abre uma janelinha própria no estilo do menu: prévia do peixe ao vivo, paleta de cores e, no peixinho, o formato do corpo. O jeito continua sorteado.
+- [x] **Criar o peixe na compra.** Ao comprar, escolher entre **Surpresa** (sorteado, como hoje) e **Escolher...**, que abre uma janelinha própria no estilo do menu: prévia do peixe ao vivo, paleta de cores e, no peixinho, o formato do corpo. O jeito continua sorteado.
 
 ## Etapa C: maiores
 
@@ -102,6 +102,7 @@ Ideias discutidas e deixadas de lado, para não serem esquecidas:
 
 ## Já feito
 
+- **Novas espécies e estruturas parceiras (1.14.0):** tiktaalik, náutilo, betta, moreia, axolote, celacanto, peixe-voador e peixe-anjo; navio naufragado e espelho; Surpresa ou Escolher... na compra.
 - **Bloco 1, sono (1.7.0):** passar o mouse não acorda, acordar aos poucos ou de susto, cantinho para dormir e carinhas em ASCII.
 - **Bloco 2, relações (1.8.0):** amizades, território, ciúme, pais e filhotes.
 - **Bloco 3, mouse (1.9.0):** confiança, e reações ao mouse parado, devagar e sacudido.

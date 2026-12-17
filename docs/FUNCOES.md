@@ -49,7 +49,7 @@ O menu continua aberto depois de você marcar uma opção, para dar para mudar v
 
 ## Os peixes
 
-Até **12 peixes**, de 7 espécies:
+Até **12 peixes**, de 15 espécies:
 
 | Espécie | Preço | Particularidade |
 | --- | --- | --- |
@@ -60,6 +60,18 @@ Até **12 peixes**, de 7 espécies:
 | Cavalo-marinho | $60 | flutua em pé |
 | Água-viva | $60 | brilha à noite e só deriva |
 | Peixe-espada | $70 | o mais rápido |
+| Betta | $55 | adota um território, nunca divide e briga com o espelho |
+| Axolote | $55 | anda no fundo, sempre sorrindo, e já nasce manso |
+| Peixe-anjo | $55 | desliza devagar perto das algas |
+| Moreia | $60 | mora no navio naufragado (ou no castelo, ou na âncora) e dá um bote na comida que passa perto |
+| Náutilo | $65 | nada de ré, em impulsos; de dia no fundo, à noite perto da superfície |
+| Peixe-voador | $65 | salta para fora da água e plana; a água baixa um pouco para o salto caber |
+| Celacanto | $75 | fóssil vivo, às vezes fica parado de cabeça para baixo |
+| Tiktaalik | $80 | anda no fundo com as perninhas e sobe para respirar |
+
+**Comprar:** cada espécie da Loja abre **Surpresa** (cor, corpo e jeito sorteados) ou **Escolher...**, uma janelinha com prévia ao vivo, paleta de cores, formato do corpo (no peixinho) e nome. O jeito continua sorteado.
+
+**Museu vivo:** conquista por ter o tiktaalik, o náutilo e o celacanto juntos.
 
 **Fases:** alevino, filhote, jovem, adulto, grande e gigante. O peixe cresce comendo.
 
@@ -199,7 +211,7 @@ Peixes dormindo e a água-viva ignoram o mouse, e à noite ninguém reage a ele.
 ## Ambiente
 
 - **Temas:** Recife (grátis), Abismo, Fósforo verde e Natal.
-- **Enfeites:** coral, âncora, baú do tesouro e castelo. Depois de comprados, você posiciona com o mouse.
+- **Enfeites:** coral, âncora, baú do tesouro, castelo, navio naufragado (os peixes espiam pelas janelinhas; casa da moreia) e espelho (os peixes param para ver o reflexo; o betta briga com ele). Depois de comprados, você posiciona com o mouse.
 - **Brinquedos:** bolinha e anel de mergulho.
 - **Água** salgada ou doce; **chão** de areia, cascalho ou pedras; **algas** em fitas, arbustos ou folhas, de nenhuma a muitas.
 - **Efeitos** (Aquário → Efeitos):

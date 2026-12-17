@@ -58,7 +58,7 @@ O guia completo, com cada função explicada, está em **[docs/FUNCOES.md](docs/
 
 **Peixes**
 
-- Até 12 peixes de 7 espécies: peixinho, palhaço, cascudo, baiacu, cavalo-marinho, água-viva e peixe-espada
+- Até 12 peixes de 15 espécies: peixinho, palhaço, cascudo, baiacu, cavalo-marinho, água-viva, peixe-espada, betta, axolote, peixe-anjo, moreia, náutilo, peixe-voador, celacanto e tiktaalik. Na compra, Surpresa ou Escolher... (cor, corpo e nome)
 - Crescem em 6 fases, dormem à noite, seguem o mouse e mastigam ao comer
 - Cada um tem um jeito: curioso, tímido, guloso, brincalhão ou preguiçoso
 - Dois adultos felizes botam um ovo. O filhote mistura as cores dos pais e herda a espécie e o jeito de um deles. Às vezes nasce um lendário

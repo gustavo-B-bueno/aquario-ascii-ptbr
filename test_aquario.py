@@ -292,6 +292,40 @@ class Vida(Base):
         self.assertEqual(aq.Aquario().tesouros, a.tesouros)
         self.assertIn("migracao", aq.VISITANTES)
 
+    @mock.patch.object(aq, "HORA_DORMIR", 25)
+    @mock.patch.object(aq, "HORA_ACORDAR", 0)
+    def test_especies_novas(self):
+        a = self.a
+        a.ocioso = 0
+        a.peixes = [aq.Peixe({"especie": e, "xp": 300, "saciedade": 95, "humor": 90})
+                    for e in ("voador", "moreia", "celacanto", "tiktaalik", "nautilo")]
+        voador, moreia, cel, tik, nau = a.peixes
+        self.assertEqual(aq.Peixe({"especie": "axolote"}).confianca, 80)      # ja nasce manso
+        a.enfeites["navio"] = {"x": .3, "visivel": True}
+        voador.salto = a.t + 4
+        altura_min = 99
+        for _ in range(30 * 6):               # salta: a agua baixa e ele passa acima da superficie
+            a.passo(1 / 30)
+            if voador.voo:
+                altura_min = min(altura_min, voador.y - (.5 + a.nivel))
+        self.assertLess(altura_min, -.8)
+        self.rodar(25)                        # a moreia vai para a toca no navio
+        self.assertTrue(moreia.em_casa)
+        cel.de_ponta = a.t + 5
+        x = cel.x
+        self.rodar(2)
+        self.assertAlmostEqual(cel.x, x, delta=1.5)   # parado de cabeca para baixo
+        self.assertIn("museu", [k for k, v in aq.CONQUISTAS.items() if v[3](a)])
+
+    def test_comprar_escolhendo(self):
+        a = self.a
+        a.moedas = 200
+        p = a.comprar_peixe("comum", .42, "{", "  Bolinha ")
+        self.assertEqual((p.matiz, p.corpo, p.nome), (.42, "{", "Bolinha"))
+        q = a.comprar_peixe("betta")          # surpresa: tudo sorteado
+        self.assertEqual(q.especie, "betta")
+        self.assertTrue(q.nome)
+
     def test_moedas_do_dia(self):
         a, d = self.a, self.a.diario
         a.peixes = [aq.Peixe({"nome": "A", "xp": 300, "humor": 90}), aq.Peixe({"nome": "B", "xp": 300, "humor": 30})]
@@ -372,11 +406,12 @@ class Vida(Base):
                         larguras = set(map(len, aq.arte_peixe(k, "(", n, inflado, q)))
                         self.assertEqual(len(larguras), 1, (k, n, inflado))
         self.a.peixes = [aq.Peixe({"especie": k, "xp": 300, "saciedade": 50}) for k in aq.ESPECIES]
-        self.a.alimentar(n=40)
-        self.rodar(40)
+        for _ in range(4):                    # 15 especies disputando: comida em varias rodadas
+            self.a.alimentar(n=40)
+            self.rodar(20)
         self.assertTrue(all(p.saciedade > 50 for p in self.a.peixes), [(p.especie, p.saciedade) for p in self.a.peixes])
         self.a.salvar()
-        self.assertEqual([p.especie for p in aq.Aquario().peixes], list(aq.ESPECIES))
+        self.assertEqual([p.especie for p in aq.Aquario().peixes], list(aq.ESPECIES)[:aq.MAX_PEIXES])
 
     def test_boca_mastiga(self):
         p = aq.Peixe({"xp": 300, "saciedade": 50})
