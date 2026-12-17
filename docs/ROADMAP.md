@@ -1,24 +1,40 @@
 # Roadmap
 
-Ideias combinadas para as próximas versões, em ordem. Cada etapa vira uma versão cheia (x.y.0) quando terminar.
+Ideias combinadas para as próximas versões, na ordem em que serão feitas. Cada etapa vira uma versão cheia (x.y.0) quando terminar.
+
+## Ordem
+
+1. **Painel e capacidade:** o painel é usado o tempo todo, e mais peixes dependem dele.
+2. **Moedas:** pedido de quem já usa, e paga o que vem depois. A aposta espera a pista de corrida.
+3. **Etapa A:** rápida, e já traz o tesouro que vale moedas.
+4. **Novas espécies, com as estruturas parceiras:** moreia + navio naufragado (ou túnel), betta + espelho. Junto entra o "criar o peixe na compra".
+5. **Resto das estruturas e etapa B:** plâncton + farol, pedra de bolhas + roda d'água, pista + aposta.
+6. **Datas, memórias e personalização.**
+7. **Etapa C:** cartão do peixe e truques, aproveitando tudo o que veio antes.
+
+## Painel e capacidade
+
+- [ ] **Painel do aquário.** Ao passar o mouse, o painel mostra só o resumo do aquário (água, comida média, moedas, próximo horário de comida, quantos dormem ou estão com fome). A lista de peixes abre só quando você pede, e cada peixe tem uma vista própria, fixa, com ◄ ► para trocar. Passar o mouse não troca mais o peixe. Corrigir o texto cortado no canto direito. Textos do painel por extenso e com iniciais maiúsculas (Próxima Comida, Melhor Amigo, Confiança, Crescimento, Território, Idade). Tamanho do painel ajustável à parte do zoom do aquário, em Ajustes → Painel: Pequeno, Médio, Grande e Muito Grande (Médio é o atual), e também com Ctrl + roda do mouse sobre o painel. Se o tamanho escolhido não couber na altura do aquário, ele reduz sozinho até caber.
+- [ ] **Mais peixes.** Aumentar o limite de 8 peixes (o painel acima já pensado para muitos).
+
+## Moedas
+
+Mais formas de ganhar, para não depender só do foco. Meta: quem cuida do aquário todo dia ganha de 30 a 50 moedas por dia sem usar o foco; o foco continua sendo o jeito mais rápido.
+
+- [ ] **Gorjeta dos peixes felizes.** A cada hora com o aquário aberto, cada peixe com humor acima de 70 rende 1 moeda. Teto de ~20 por dia.
+- [ ] **Visita diária.** Abrir o aquário uma vez por dia rende 5, com bônus crescente por dias seguidos, até 15 no 7º dia.
+- [ ] **Peixe crescendo.** Cada mudança de fase rende 5; um filhote nascendo rende 10.
+- [ ] **Moeda afundando.** De vez em quando uma moeda cai devagar pela água; clicar nela antes de chegar ao fundo rende 3.
+- [ ] **Visitantes generosos.** Alguns visitantes, como o mergulhador e o barco fantasma, deixam cair uma moeda ao passar.
+- [ ] **Missões do dia.** Três tarefas simples sorteadas por dia (por exemplo: carinho em todos os peixes, dar um camarão, alimentar no horário de sempre). Cada uma rende de 5 a 10, e completar as três dá um bônus. Ajudam a descobrir funções.
+- [ ] **Aposta na corrida.** Na pista de corrida, escolher um peixe antes da largada; se ele ganhar, a aposta dobra.
 
 ## Etapa A: rápidas (★)
 
 - [ ] **2.2 Comida preferida.** Cada peixe prefere flocos ou camarão. Comer a preferida rende mais humor. Aparece no menu Peixes.
 - [ ] **2.3 Velhice.** Depois de uns 60 dias de vida, o peixe fica um pouco mais lento e calmo, e as cores, um pouco mais suaves. Nunca morre.
 - [ ] **3.2 Cardume migrando.** De vez em quando, um cardume de peixinhos minúsculos (`>` `>` `>`) atravessa o aquário, e os seus peixes param para olhar.
-- [ ] **3.3 Tesouro ao limpar.** Ao limpar o aquário, há uma chance pequena de aparecer uma moeda antiga ou uma concha rara, que vai para a Coleção.
-
-## Etapa B: médias (★★)
-
-- [ ] **3.1 Plâncton que brilha.** Em algumas noites, pontinhos azuis brilhantes aparecem e os peixes caçam. Dura alguns minutos e vale uma conquista.
-- [ ] **5.1 Pequenos moradores.** Caracóis e camarõezinhos, comprados na Loja, limpam o vidro e o fundo sozinhos, bem devagar. Os peixes às vezes vão espiar.
-- [ ] **5.2 Plantas que você planta.** A semente é comprada na Loja e plantada com o mouse. A planta cresce ao longo dos dias, e os peixes usam como esconderijo e lugar para dormir.
-
-## Etapa C: maiores
-
-- [ ] **4.2 Cartão do peixe (★★).** Imagem com o desenho do peixe, idade, melhor amigo, confiança, comida preferida e momentos marcantes, para salvar ou mandar a alguém. Fica para o fim porque aproveita a comida preferida, a idade e o resto que entrar antes.
-- [ ] **2.1 Truques (★★★).** Só os peixes mansos aprendem. Desenhar um círculo com o mouse perto de um deles faz ele dar uma volta, e um clique duplo faz ele saltar. Depois de 5 repetições, o truque fica aprendido e ele passa a fazer sozinho de vez em quando. É a mais trabalhosa, deixada por último.
+- [ ] **3.3 Tesouro ao limpar.** Ao limpar o aquário, há uma chance pequena de aparecer uma moeda antiga ou uma concha rara, que vai para a Coleção e também rende moedas.
 
 ## Novas espécies
 
@@ -40,7 +56,7 @@ Enfeites novos, cada um com um jeito próprio de os peixes usarem.
 - [ ] **Pedra porosa de bolhas.** Solta uma coluna de bolhas; os brincalhões entram na corrente, são levados para cima e repetem.
 - [ ] **Túnel de pedra.** Os peixes entram por um lado e saem pelo outro; os tímidos se escondem dentro quando o mouse é sacudido; às vezes dois brincam de esconde-esconde.
 - [ ] **Navio naufragado.** Grande e meio torto, com janelinhas por onde os peixes espiam. Casa ideal da moreia.
-- [ ] **Ostra com pérola.** Abre e fecha devagar; às vezes aparece uma pérola, que vai para a Coleção. Os curiosos rondam quando ela está aberta.
+- [ ] **Ostra com pérola.** Abre e fecha devagar; às vezes aparece uma pérola, que vai para a Coleção e rende moedas. Os curiosos rondam quando ela está aberta.
 - [ ] **Espelho.** Os peixes param para ver o reflexo, desenhado invertido; o betta briga com ele.
 - [ ] **Fonte termal.** Solta bolhas quentes; nas noites frias da cidade escolhida, os peixes se juntam em volta.
 - [ ] **Farol submarino.** À noite acende e projeta um cone de luz que atrai os peixes acordados (e o plâncton, quando existir).
@@ -50,18 +66,11 @@ Enfeites novos, cada um com um jeito próprio de os peixes usarem.
 - [ ] **Ruínas de Atlântida.** Cabeça de pedra com colunas; os peixes descansam em cima e à noite os olhos brilham fraquinho. Rara e cara.
 - [ ] **Pista de corrida.** Duas boias nas pontas; os mais rápidos apostam corrida e o vencedor ganha uma coroinha ♛ por alguns segundos.
 
-## Moedas
+## Etapa B: médias (★★)
 
-Mais formas de ganhar, para não depender só do foco. Meta: quem cuida do aquário todo dia ganha de 30 a 50 moedas por dia sem usar o foco; o foco continua sendo o jeito mais rápido.
-
-- [ ] **Gorjeta dos peixes felizes.** A cada hora com o aquário aberto, cada peixe com humor acima de 70 rende 1 moeda. Teto de ~20 por dia.
-- [ ] **Visita diária.** Abrir o aquário uma vez por dia rende 5, com bônus crescente por dias seguidos, até 15 no 7º dia.
-- [ ] **Peixe crescendo.** Cada mudança de fase rende 5; um filhote nascendo rende 10.
-- [ ] **Moeda afundando.** De vez em quando uma moeda cai devagar pela água; clicar nela antes de chegar ao fundo rende 3.
-- [ ] **Visitantes generosos.** Alguns visitantes, como o mergulhador e o barco fantasma, deixam cair uma moeda ao passar.
-- [ ] **Missões do dia.** Três tarefas simples sorteadas por dia (por exemplo: carinho em todos os peixes, dar um camarão, alimentar no horário de sempre). Cada uma rende de 5 a 10, e completar as três dá um bônus. Ajudam a descobrir funções.
-- [ ] **Tesouro e pérola valem moedas.** O tesouro ao limpar (3.3) e a pérola da ostra rendem moedas, além de irem para a Coleção.
-- [ ] **Aposta na corrida.** Na pista de corrida, escolher um peixe antes da largada; se ele ganhar, a aposta dobra.
+- [ ] **3.1 Plâncton que brilha.** Em algumas noites, pontinhos azuis brilhantes aparecem e os peixes caçam. Dura alguns minutos e vale uma conquista.
+- [ ] **5.1 Pequenos moradores.** Caracóis e camarõezinhos, comprados na Loja, limpam o vidro e o fundo sozinhos, bem devagar. Os peixes às vezes vão espiar.
+- [ ] **5.2 Plantas que você planta.** A semente é comprada na Loja e plantada com o mouse. A planta cresce ao longo dos dias, e os peixes usam como esconderijo e lugar para dormir.
 
 ## Datas, memórias e personalização
 
@@ -72,10 +81,10 @@ Mais formas de ganhar, para não depender só do foco. Meta: quem cuida do aquá
 - [ ] **Tema claro.** Água e letras pensadas para papel de parede claro.
 - [ ] **Criar o peixe na compra.** Ao comprar, escolher entre **Surpresa** (sorteado, como hoje) e **Escolher...**, que abre uma janelinha própria no estilo do menu: prévia do peixe ao vivo, paleta de cores e, no peixinho, o formato do corpo. O jeito continua sorteado.
 
-## Painel e capacidade
+## Etapa C: maiores
 
-- [ ] **Painel do aquário.** Ao passar o mouse, o painel mostra só o resumo do aquário (água, comida média, moedas, próximo horário de comida, quantos dormem ou estão com fome). A lista de peixes abre só quando você pede, e cada peixe tem uma vista própria, fixa, com ◄ ► para trocar. Passar o mouse não troca mais o peixe. Corrigir o texto cortado no canto direito. Textos do painel por extenso e com iniciais maiúsculas (Próxima Comida, Melhor Amigo, Confiança, Crescimento, Território, Idade). Tamanho do painel ajustável à parte do zoom do aquário, em Ajustes → Painel: Pequeno, Médio, Grande e Muito Grande (Médio é o atual), e também com Ctrl + roda do mouse sobre o painel. Se o tamanho escolhido não couber na altura do aquário, ele reduz sozinho até caber.
-- [ ] **Mais peixes.** Aumentar o limite de 8 peixes (o painel acima já pensado para muitos).
+- [ ] **4.2 Cartão do peixe (★★).** Imagem com o desenho do peixe, idade, melhor amigo, confiança, comida preferida e momentos marcantes, para salvar ou mandar a alguém. Fica para o fim porque aproveita a comida preferida, a idade e o resto que entrar antes.
+- [ ] **2.1 Truques (★★★).** Só os peixes mansos aprendem. Desenhar um círculo com o mouse perto de um deles faz ele dar uma volta, e um clique duplo faz ele saltar. Depois de 5 repetições, o truque fica aprendido e ele passa a fazer sozinho de vez em quando. É a mais trabalhosa, deixada por último.
 
 ## Fora por agora
 
