@@ -50,6 +50,19 @@ Enfeites novos, cada um com um jeito próprio de os peixes usarem.
 - [ ] **Ruínas de Atlântida.** Cabeça de pedra com colunas; os peixes descansam em cima e à noite os olhos brilham fraquinho. Rara e cara.
 - [ ] **Pista de corrida.** Duas boias nas pontas; os mais rápidos apostam corrida e o vencedor ganha uma coroinha ♛ por alguns segundos.
 
+## Moedas
+
+Mais formas de ganhar, para não depender só do foco. Meta: quem cuida do aquário todo dia ganha de 30 a 50 moedas por dia sem usar o foco; o foco continua sendo o jeito mais rápido.
+
+- [ ] **Gorjeta dos peixes felizes.** A cada hora com o aquário aberto, cada peixe com humor acima de 70 rende 1 moeda. Teto de ~20 por dia.
+- [ ] **Visita diária.** Abrir o aquário uma vez por dia rende 5, com bônus crescente por dias seguidos, até 15 no 7º dia.
+- [ ] **Peixe crescendo.** Cada mudança de fase rende 5; um filhote nascendo rende 10.
+- [ ] **Moeda afundando.** De vez em quando uma moeda cai devagar pela água; clicar nela antes de chegar ao fundo rende 3.
+- [ ] **Visitantes generosos.** Alguns visitantes, como o mergulhador e o barco fantasma, deixam cair uma moeda ao passar.
+- [ ] **Missões do dia.** Três tarefas simples sorteadas por dia (por exemplo: carinho em todos os peixes, dar um camarão, alimentar no horário de sempre). Cada uma rende de 5 a 10, e completar as três dá um bônus. Ajudam a descobrir funções.
+- [ ] **Tesouro e pérola valem moedas.** O tesouro ao limpar (3.3) e a pérola da ostra rendem moedas, além de irem para a Coleção.
+- [ ] **Aposta na corrida.** Na pista de corrida, escolher um peixe antes da largada; se ele ganhar, a aposta dobra.
+
 ## Fora por agora
 
 Ideias discutidas e deixadas de lado, para não serem esquecidas:
