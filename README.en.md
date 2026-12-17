@@ -60,6 +60,7 @@ The full guide, with every feature explained, is in **[docs/FEATURES.md](docs/FE
 
 **Fish**
 
+- Bubble stone with a water wheel, underwater lighthouse, glowing plankton and a race track with bets
 - Up to 12 fish of 15 species: little fish, clownfish, pleco, pufferfish, seahorse, jellyfish, swordfish, betta, axolotl, angelfish, moray eel, nautilus, flying fish, coelacanth and tiktaalik. When buying, Surprise or Choose... (color, body and name)
 - They grow through 6 stages, sleep at night, follow the mouse and chew when they eat
 - Each one has a personality: curious, shy, greedy, playful or lazy

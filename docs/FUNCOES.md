@@ -211,7 +211,10 @@ Peixes dormindo e a água-viva ignoram o mouse, e à noite ninguém reage a ele.
 ## Ambiente
 
 - **Temas:** Recife (grátis), Abismo, Fósforo verde e Natal.
-- **Enfeites:** coral, âncora, baú do tesouro, castelo, navio naufragado (os peixes espiam pelas janelinhas; casa da moreia) e espelho (os peixes param para ver o reflexo; o betta briga com ele). Depois de comprados, você posiciona com o mouse.
+- **Enfeites:** coral, âncora, baú do tesouro, castelo, navio naufragado (os peixes espiam pelas janelinhas; casa da moreia), espelho (os peixes param para ver o reflexo; o betta briga com ele), pedra de bolhas (solta uma coluna de bolhas; os brincalhões entram na corrente, sobem e repetem) e farol submarino (acende ao anoitecer e varre a água com um facho de luz que os peixes acordados seguem).
+- **Roda d'água:** fica sobre a coluna da pedra de bolhas e gira com a corrente; quem sobe na corrente empurra e ela gira mais rápido. Só dá para comprar depois da pedra.
+- **Pista de corrida:** duas boias nas pontas. De vez em quando os peixes mais rápidos apostam corrida sozinhos, e o vencedor ganha uma coroinha ♛. No menu **Corrida** dá para apostar $10 num peixe (se ele ganhar, a aposta dobra) ou só assistir. Se a corrida for cancelada, a aposta volta.
+- **Plâncton que brilha:** em algumas noites (mais vezes com o farol), pontinhos azuis aparecem por alguns minutos e os peixes acordados caçam. O facho do farol atrai o plâncton. Depois de comprados, você posiciona com o mouse.
 - **Brinquedos:** bolinha e anel de mergulho.
 - **Água** salgada ou doce; **chão** de areia, cascalho ou pedras; **algas** em fitas, arbustos ou folhas, de nenhuma a muitas.
 - **Efeitos** (Aquário → Efeitos):

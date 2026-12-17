@@ -25,7 +25,7 @@ import zlib
 from functools import lru_cache
 from pathlib import Path
 
-VERSAO = "1.14.0"                  # suba a cada envio ao GitHub: e o que o atualizador compara
+VERSAO = "1.15.0"                  # suba a cada envio ao GitHub: e o que o atualizador compara
 REPOSITORIO = "gustavo-B-bueno/aquario-ascii-ptbr"
 
 # ----------------------------------------------------------------- idioma
@@ -140,7 +140,9 @@ TIPOS_ALGA = {"fita": "Fitas", "arbusto": "Arbustos", "folha": "Folhas"}
 # jeito de cada peixe: muda como ele reage a voce
 JEITOS = {"curioso": "curioso", "timido": "tímido", "guloso": "guloso",
           "brincalhao": "brincalhão", "preguicoso": "preguiçoso"}
-BRINQUEDOS = {"bola": ("Bolinha", 15), "anel": ("Anel de mergulho", 25)}
+BRINQUEDOS = {"bola": ("Bolinha", 15), "anel": ("Anel de mergulho", 25),
+              "roda": ("Roda d'água", 30), "pista": ("Pista de corrida", 40)}
+APOSTA = 10                              # quanto custa apostar num peixe da corrida (ganha o dobro)
 PRECO_CAMARAO = 5
 # nome no menu e se ja vem ligada
 REACOES = {"cliques": ("Cliques fazem ondas", True),
@@ -251,7 +253,16 @@ ENFEITES = {
         r" .---. ",
         r" |   | ",
         r" |   | ",
-        r" '---' "])}
+        r" '---' "]),
+    "pedra": ("Pedra de bolhas", 30, .1, [
+        r"  _.-._  ",
+        r" (_o_o_) "]),
+    "farol": ("Farol submarino", 40, .02, [
+        r"   _   ",
+        r"  /o\  ",
+        r"  |=|  ",
+        r"  |#|  ",
+        r" _|=|_ "])}
 BAU_ABERTO = [
     r" .------. ",
     r" \ $*$* / ",
@@ -502,11 +513,17 @@ PESOS = {"mergulhador": 6, "garrafa": 6, "submarino": 2, "monstro": 2, "ovni": 1
 RECADOS = ["beba água!", "alongue as costas", "hoje vai dar certo", "salve seu trabalho",
            "um abraço do mar", "faça um backup", "olhe para longe um pouco"]
 
-CONTAS = ("flocos", "carinhos", "focos", "limpezas", "podas", "filhotes", "lendarios", "garrafas", "aneis", "camaroes", "pegas", "presentes", "fotos")
+CONTAS = ("flocos", "carinhos", "focos", "limpezas", "podas", "filhotes", "lendarios", "garrafas", "aneis", "camaroes", "pegas", "presentes", "fotos",
+          "planctons", "corridas", "apostas", "correntes")
 # nome, descricao, secreta, teste
 CONQUISTAS = {
     "museu": ("Museu vivo", "tiktaalik, náutilo e celacanto juntos", False,
               lambda a: FOSSEIS <= {p.especie for p in a.peixes}),
+    "plancton": ("Noite brilhante", "viu o plâncton brilhar", False, lambda a: a.contas["planctons"] >= 1),
+    "elevador": ("Elevador de bolhas", "10 subidas na corrente de bolhas", False,
+                 lambda a: a.contas["correntes"] >= 10),
+    "torcida": ("Na torcida", "assistiu a uma corrida", False, lambda a: a.contas["corridas"] >= 1),
+    "aposta": ("Pé quente", "ganhou uma aposta na corrida", False, lambda a: a.contas["apostas"] >= 1),
     "refeicao": ("Primeira refeição", "um peixe comeu", False, lambda a: a.contas["flocos"] >= 1),
     "banquete": ("Banquete", "200 flocos comidos", False, lambda a: a.contas["flocos"] >= 200),
     "carinho": ("Amigo dos peixes", "50 carinhos", False, lambda a: a.contas["carinhos"] >= 50),
@@ -597,6 +614,8 @@ class Peixe:
         # toca (moreia), espelho
         self.respira = self.de_ponta = self.salto = self.espelho = self.briga = 0.0
         self.voo, self.em_casa = None, False
+        # estruturas: subindo na corrente de bolhas [etapa, prazo], seguindo o facho do farol, coroa da corrida
+        self.corrente, self.farol, self.coroa = None, 0.0, 0.0
         self.tam = self.tamanho_alvo()
 
     def dados(self):
@@ -1308,6 +1327,9 @@ class Aquario:
         self.ativo = 0.0                      # ha quantos segundos o dono esta mexendo no PC
         self.territorios = {}                 # enfeite -> id do peixe que cuida dele
         self.moedas_agua = []                 # moedas afundando: [x, y, ja_no_fundo_ha]
+        self.plancton, self.plancton_fim = [], 0.0        # [x, y, fase] de cada pontinho brilhante
+        self.corrida = None                   # corrida na pista em andamento
+        self.roda_ang, self.roda_vel, self.prox_coluna, self.aceso = 0.0, 1.2, 0.0, False
         # o mouse: velocidade, ha quanto tempo esta parado e sustos por sacudir
         self.cursor_ant, self.cursor_vel, self.parado = None, 0.0, 0.0
         self.rastro, self.espanto = [], 0.0
@@ -1409,6 +1431,7 @@ class Aquario:
         self.sujeira = _numero(e.get("sujeira"), 0, 0, 100)
         self.mato = _numero(e.get("mato"), 0, 0, 100)
         self.coruja = e.get("coruja") is True
+        self.plancton_dia = int(_numero(e.get("plancton_dia"), 0, 0, 1e7))
         rf = e.get("refeicoes")               # [hora do dia em minutos, posicao 0-1, dia] das ultimas
         self.refeicoes = ([x for x in rf if isinstance(x, list) and len(x) == 3
                            and all(isinstance(v, (int, float)) for v in x)][-40:] if isinstance(rf, list) else [])
@@ -1446,7 +1469,8 @@ class Aquario:
                        "vistos": sorted(self.vistos), "temas": sorted(self.temas),
                        "enfeites": self.enfeites, "brinquedos": self.brinquedos, "historico": self.historico, "sujeira": self.sujeira, "mato": self.mato,
                        "coruja": self.coruja, "ultimo_ovo": self.ultimo_ovo, "ovo": self.ovo,
-                       "refeicoes": self.refeicoes, "diario": self.diario, "tesouros": self.tesouros}})
+                       "refeicoes": self.refeicoes, "diario": self.diario, "tesouros": self.tesouros,
+                       "plancton_dia": self.plancton_dia}})
 
     def passar_tempo(self):
         agora = time.time()
@@ -1491,6 +1515,8 @@ class Aquario:
         return True
 
     def comprar_brinquedo(self, k):
+        if k == "roda" and "pedra" not in self.enfeites:      # a roda fica sobre a pedra de bolhas
+            return False
         if k in self.brinquedos or not self.gastar(BRINQUEDOS[k][1]):
             return False
         self.brinquedos[k] = {"visivel": True}
@@ -1601,6 +1627,171 @@ class Aquario:
 
     # -- vida social: amizades, territorio, ciume, pais e filhotes
     AMIGO = 30                                # afinidade que ja conta como amizade
+
+    # -- estruturas: pedra de bolhas, roda d'agua, farol, plancton e pista de corrida
+    def visivel(self, k):
+        return self.enfeites.get(k, {}).get("visivel", False)
+
+    def roda(self):
+        """Centro da roda d'agua, presa no meio da coluna de bolhas (None sem a pedra ou sem a roda)."""
+        if not (self.tem("roda") and self.visivel("pedra")):
+            return None
+        return self.x_enfeite("pedra"), max(4.5 + self.nivel, CHAO - 9)
+
+    def facho(self, d, abre=0.0):
+        """Ponto do facho do farol a d linhas da lampada; o facho varre devagar de um lado ao outro."""
+        a = -math.pi / 2 + math.sin(self.t * .3) * 1.05 + abre
+        return self.x_enfeite("farol") + math.cos(a) * d * 2, CHAO - 3.2 + math.sin(a) * d
+
+    def subir_corrente(self, p):
+        """Na corrente de bolhas: vai ate a pedra, sobe levado pelas bolhas e as vezes repete."""
+        x = self.x_enfeite("pedra")
+        if p.corrente[0] == 0:
+            if abs(p.x - x) < 1.6 and abs(p.y - (CHAO - 3.5)) < 1.3:
+                p.corrente[0] = 1
+            return (x, CHAO - 3.5), 6.0
+        topo = 2.2 + self.nivel + p.alto(self.terminal)
+        rd = self.roda()
+        if rd and abs(p.y - rd[1]) < 1.5:
+            self.roda_vel = max(self.roda_vel, 5.0)        # empurra a roda ao passar
+        if p.y < topo + .6:
+            self.contas["correntes"] += 1
+            p.humor = min(100, p.humor + 1)
+            p.corrente = [0, p.corrente[1]] if random.random() < .55 else None
+            if random.random() < .5:
+                self.emote(p, "^o^", .14)
+        return (x + math.sin(self.t * 4 + p.matiz * 9) * .4, topo), 11.0
+
+    def plancton_hoje(self):
+        """Nem toda noite tem plancton: sorteado pelo dia (com o farol, mais vezes)."""
+        return random.Random(self.hoje() * 7 + 3).random() < (.6 if "farol" in self.enfeites else .35)
+
+    def soltar_plancton(self):
+        self.plancton_dia = self.hoje()
+        self.plancton_fim = self.t + 240
+        self.plancton = [[random.uniform(2, LARGURA - 2), random.uniform(3 + self.nivel, CHAO - 2), random.random() * 6]
+                         for _ in range(36)]
+        self.contas["planctons"] += 1
+        self.avisar(tr("O plâncton está brilhando!"))
+        self.salvar()
+
+    def _mover_plancton(self, dt):
+        if self.t > self.plancton_fim:
+            self.plancton = []
+        alvo = self.facho(6) if self.aceso else None      # o facho do farol atrai o plancton
+        for pl in self.plancton:
+            x, y, f = pl
+            x += math.sin(self.t * .7 + f) * .7 * dt
+            y += math.cos(self.t * .5 + f * 2) * .35 * dt
+            if alvo:
+                x += limitar(alvo[0] - x, -1, 1) * .6 * dt
+                y += limitar(alvo[1] - y, -1, 1) * .3 * dt
+            pl[0], pl[1] = limitar(x, 1, LARGURA - 1), limitar(y, 2 + self.nivel, CHAO - 1)
+
+    def plancton_perto(self, p):
+        """O pontinho que o peixe acordado vai cacar (e come o que ja alcancou)."""
+        if not self.plancton or p.especie in ("medusa", "cascudo"):
+            return None
+        pl = min(self.plancton, key=lambda q: (q[0] - p.x) ** 2 + 4 * (q[1] - p.y) ** 2)
+        if abs(pl[0] - p.x) < p.meio(self.terminal) + .4 and abs(pl[1] - p.y) < .9:
+            self.plancton.remove(pl)
+            p.humor = min(100, p.humor + 1)
+            self.efeito(pl[0], pl[1], "*", .5, 0, -.6, .5)
+            return None
+        return (pl[0], pl[1]) if math.hypot(pl[0] - p.x, (pl[1] - p.y) * 2) < 24 else None
+
+    def linha_corrida(self):
+        """x das duas boias: a largada na esquerda, a chegada na direita."""
+        return 3.0, LARGURA - 3.0
+
+    def corredores(self):
+        return [p for p in self.peixes if not p.dormindo and p.acordando <= 0 and not p.preso and not p.voo
+                and p.especie not in ("medusa", "cascudo", "cavalo")]
+
+    def iniciar_corrida(self, aposta=None, valor=APOSTA):
+        """Os mais rapidos (e o peixe da aposta, se houver) vao para a largada."""
+        if self.corrida or not self.tem("pista") or self.noite:
+            return False
+        livres = self.corredores()
+        favorito = self.por_id(aposta) if aposta else None
+        if aposta and favorito not in livres:
+            return False
+        vagas = int(limitar((CHAO - 6.5 - self.nivel) // 2.6 + 1, 2, 4))
+        outros = sorted((q for q in livres if q is not favorito),
+                        key=lambda q: -ESPECIES[q.especie][3] * random.uniform(.7, 1.3))
+        grupo = (([favorito] if favorito else []) + outros)[:vagas]
+        if len(grupo) < 2 or (favorito and not self.gastar(valor)):
+            return False
+        random.shuffle(grupo)
+        topo, fundo = 4 + self.nivel, CHAO - 2.5
+        raia = (fundo - topo) / max(1, len(grupo) - 1)
+        self.corrida = {"fase": "largada", "ate": self.t + 4 + LARGURA / 8, "ids": [q.id for q in grupo],
+                        "raia": {q.id: topo + i * raia for i, q in enumerate(grupo)},
+                        "forca": {q.id: random.uniform(.8, 1.2) for q in grupo},
+                        "aposta": (favorito.id, valor) if favorito else None, "conta": None,
+                        # todos largam com a cabeca na mesma linha: o comprido nao sai na frente
+                        "linha": self.linha_corrida()[0] + 2 * max(q.meio(self.terminal) for q in grupo) + .5}
+        for q in grupo:
+            q.corrente, q.farol, q.rota, q.mira_bola = None, 0.0, [], 0.0
+        self.efeito(LARGURA / 2, topo - 1, tr("corrida!"), .14, 0, -.5, 2.0)
+        return True
+
+    def correr(self, p, meio):
+        """Alvo de quem esta na corrida (None para quem nao esta)."""
+        c = self.corrida
+        if not c or p.id not in c["raia"]:
+            return None
+        y = c["raia"][p.id]
+        x0, x1 = self.linha_corrida()
+        if c["fase"] == "corrida":
+            # a especie pesa menos que na natacao normal: o peixe-espada nao ganha sempre
+            folego = .12 * math.sin(self.t * 1.4 + p.matiz * 20)       # arrancadas e cansaco
+            return (x1 + 6, y), 15.0 * (c["forca"][p.id] + folego) * ESPECIES[p.especie][3] ** -.85
+        if c["fase"] == "conta":
+            p.virando = 1.0                   # todos olhando para a chegada
+            return (c["linha"] - meio, y), 3.0
+        return (c["linha"] - meio, y), 7.0
+
+    def _correr(self, dt):
+        c = self.corrida
+        if not c:
+            return
+        grupo = [self.por_id(i) for i in c["ids"]]
+        if None in grupo or any(q.dormindo or q.preso for q in grupo) or self.noite or not self.tem("pista"):
+            if c["aposta"]:                   # corrida cancelada: a aposta volta
+                self.moedas += c["aposta"][1]
+            self.corrida = None
+            return
+        x0, x1 = self.linha_corrida()
+        if c["fase"] == "largada":
+            prontos = all(abs(q.x + q.meio(self.terminal) - c["linha"]) < 2 and abs(q.y - c["raia"][q.id]) < 1.2
+                          for q in grupo)
+            if prontos or self.t > c["ate"]:
+                c["fase"], c["ate"] = "conta", self.t + 3
+        elif c["fase"] == "conta":
+            n = math.ceil(c["ate"] - self.t)
+            if n != c["conta"]:
+                c["conta"] = n
+                self.efeito(LARGURA / 2, 3 + self.nivel, str(n) if n > 0 else tr("vai!"), .14, 0, -.4, .9)
+            if self.t >= c["ate"]:
+                c["fase"], c["ate"] = "corrida", self.t + 30
+        else:
+            lider = max(grupo, key=lambda q: q.x + q.meio(self.terminal))
+            if lider.x + lider.meio(self.terminal) >= x1 - .5 or self.t > c["ate"]:
+                self.vencer(lider)
+
+    def vencer(self, p):
+        c, self.corrida = self.corrida, None
+        p.coroa = self.t + 10
+        p.humor = min(100, p.humor + 6)
+        self.contas["corridas"] += 1
+        if c["aposta"] and c["aposta"][0] == p.id:
+            self.contas["apostas"] += 1
+            self.avisar(tr("%s venceu! A aposta rendeu $%d") % (p.nome, 2 * c["aposta"][1]))
+            self.moedas += 2 * c["aposta"][1]
+        else:
+            self.avisar(tr("%s venceu a corrida") % p.nome)
+        self.salvar()
 
     def por_id(self, i):
         return next((q for q in self.peixes if q.id == i), None)
@@ -2234,6 +2425,12 @@ class Aquario:
     def _a_cada_segundo(self):
         self.relacoes()
         self.cuidar_do_dia()
+        self.aceso = self.visivel("farol") and (self.noite or self.luz() < .8)
+        if (not self.plancton and self.plancton_dia != self.hoje() and not self.noite and self.luz() < .8
+                and random.random() < 1 / 600 and self.plancton_hoje()):
+            self.soltar_plancton()            # em algumas noites, ~10 min depois de escurecer
+        if self.tem("pista") and not self.corrida and not self.noite and random.random() < 1 / 900:
+            self.iniciar_corrida()            # de vez em quando correm sozinhos (sem aposta)
         if random.random() < 1 / 1200 and not self.noite:      # ~1 a cada 20 min
             self.soltar_moeda(random.uniform(3, LARGURA - 3))
         agora = time.time()
@@ -2354,6 +2551,12 @@ class Aquario:
         self._cardume(dt)
         self._brincar(dt)
         self._mexer_bola(dt)
+        self._correr(dt)
+        if self.plancton:
+            self._mover_plancton(dt)
+        if self.roda():
+            self.roda_vel += (1.2 - self.roda_vel) * min(1, dt * .35)
+            self.roda_ang += self.roda_vel * dt
         for p in self.peixes:
             self._nadar(p, dt)
 
@@ -2379,6 +2582,12 @@ class Aquario:
             b[3] = min(1.0, b[3] + dt * .25)
             b[1] -= (1.3 + b[3] * 1.4) * dt
             b[0] += math.sin(self.t * 3 + b[2]) * .8 * dt
+        if self.visivel("pedra") and self.config["efeitos"]["bolhas"]:      # a coluna da pedra porosa
+            self.prox_coluna -= dt
+            if self.prox_coluna <= 0:
+                self.prox_coluna = random.uniform(.15, .35)
+                self.bolhas.append([self.x_enfeite("pedra") + random.uniform(-.5, .5), CHAO - 1.6,
+                                    random.random() * 6, .3])
         self.bolhas = [b for b in self.bolhas if b[1] > .7 + self.nivel]
 
         for e in self.efeitos:
@@ -2579,6 +2788,9 @@ class Aquario:
         v, perigo = self.visita, False
         if v and v["tipo"] == "tubarao":
             perigo = abs(p.x - v["x"]) < 18 + meio
+        corre = self.correr(p, meio) if self.corrida else None
+        if corre:
+            presa = None                      # na corrida ninguem para para comer
         sono = 120 if p.jeito == "preguicoso" else 300
         b = self.brincadeira
         if p.sono > 0:
@@ -2616,10 +2828,14 @@ class Aquario:
             espaco_baixo = CHAO - meio_tub > meio_tub - self.nivel
             alvo = (p.x + math.copysign(10, p.x - v["x"]), CHAO - 1 if espaco_baixo else 2 + self.nivel)
             vel = 13.0
+        elif corre:
+            alvo, vel = corre
         elif presa:
             dx = presa["x"] - p.x
             ax = presa["x"] - math.copysign(meio * .8, dx) if abs(dx) > meio else presa["x"]
             alvo, vel = (ax, presa["y"]), (14.0 if p.jeito == "guloso" else 12.0)
+        elif not dormindo and p.acordando <= 0 and (caca := self.plancton_perto(p)):
+            alvo, vel = caca, 7.0             # cacando o plancton que brilha
         elif p.acordando > 0:                 # acordando: fica no lugar, tremendo um pouco
             alvo, vel = (p.x, p.y), 0.0
         elif dormindo and p.cama is not None and esp not in ("medusa", "cascudo"):
@@ -2664,6 +2880,10 @@ class Aquario:
             alvo = (self.alvo_cardume[0] + (i % 3 - 1) * 11 * k,
                     self.alvo_cardume[1] + (i // 3 - .5 * ((len(self.peixes) - 1) // 3)) * 2.6 + i % 3 % 2)
             vel = 5.5
+        elif p.corrente and self.visivel("pedra") and not dormindo and self.t < p.corrente[1]:
+            alvo, vel = self.subir_corrente(p)
+        elif p.farol > self.t and self.aceso and not dormindo:
+            alvo, vel = self.facho(4 + p.matiz * 7), 3.5      # seguindo o facho do farol
         elif p.rota and self.tem("anel") and not dormindo and self.t < p.rota[2]:
             ax, ay = self.anel()                  # o anel balanca: a rota acompanha
             lado, etapa = p.rota[0], p.rota[1]
@@ -2699,6 +2919,10 @@ class Aquario:
                         p.rota = [math.copysign(1, ax - p.x), 0, self.t + 20]   # lado, etapa, prazo
                     elif self.tem("bola") and random.random() < (.45 if gosta else .12):
                         p.mira_bola = self.t + 6
+                    elif self.visivel("pedra") and random.random() < (.4 if p.jeito == "brincalhao" else .06):
+                        p.corrente = [0, self.t + 25]
+                    elif self.aceso and random.random() < .5:
+                        p.farol = self.t + random.uniform(10, 20)
             alvo, vel = p.alvo, (.9 if dormindo else (2.4 + p.humor * .03) * (.8 + .4 * self.ritmo))
             if p.jeito == "preguicoso":
                 vel *= .7
@@ -2713,7 +2937,7 @@ class Aquario:
         dist = math.hypot(dx, dy) or 1
         vel *= min(1, dist / 3)
         k = min(1, dt * (4 if presa or perigo else 3 if b and p in (b["pega"], b["foge"]) else 1.6))
-        if not presa:                         # peixes nao ficam um em cima do outro
+        if not presa and not corre:           # peixes nao ficam um em cima do outro
             for q in self.peixes:
                 if q is not p:
                     self._afastar(p, p.x - q.x, p.y - q.y, meio + q.meio(self.terminal),
@@ -2839,6 +3063,10 @@ class Aquario:
                     r.car(x, y, "", "")
                 else:
                     r.car(x, y, "." if k % 3 else "·", cor(tom, .4, (.30 + .1 * math.sin(t + f)) * luz), .8)
+        sec("plancton")
+        for x, y, f in self.plancton:
+            b = .5 + .5 * math.sin(t * 3 + f * 5)
+            r.car(x, y, "*" if b > .85 else "·", cor(.5, .9, .45 + .35 * b), .9, True)
         sec("chuva")
         fixo = getattr(r, "car_fixo", lambda chave, *a, **k: r.car(*a, **k))
         for g in self.gotas:                  # a gota continua um pouco dentro da agua
@@ -2876,6 +3104,17 @@ class Aquario:
         for arte, x, y, h in self.figuras:
             self._figura(r, arte, x, y, h, .66 * luz)
         self._enfeites_vivos(r, luz)
+        sec("pista")
+        if self.tem("pista"):
+            x0, x1 = self.linha_corrida()
+            y = 1.0 + self.nivel + math.sin(t * 1.3) * .1
+            for x in (x0, x1):
+                r.car(x, y, "o", cor(.0, .9, .65 * luz), 1.2, True)
+                r.car(x, y + 1, "|", cor(.1, .3, .4 * luz))
+            c = self.corrida
+            if c:                             # a linha de chegada, raia por raia
+                for ry in c["raia"].values():
+                    r.car(x1, ry, ":", cor(.13, .5, .5 * luz))
         sec("ovo")
         if self.ovo:
             x = 1 + self.ovo["x"] * (LARGURA - 2)
@@ -2918,6 +3157,10 @@ class Aquario:
         if not self.online:
             p = self.peixes[0]
             self._centrado(r, p.x, max(1.6, p.y - p.alto(self.terminal) - 1.2), tr("[sem internet]"), cor(.0, .9, .65))
+        sec("coroa")
+        for p in self.peixes:
+            if p.coroa > t:
+                self._centrado(r, p.x, max(1.6, p.y - p.alto(self.terminal) - 1.1), "♛", cor(.13, .95, .7))
         sec("sujeira")
         self._desenhar_sujeira(r, luz)
         sec("efeitos")
@@ -3094,7 +3337,24 @@ class Aquario:
         return False
 
     def _enfeites_vivos(self, r, luz):
-        """Peixes espiando pelas janelas do navio e o reflexo no espelho."""
+        """Peixes espiando pelas janelas do navio, o reflexo no espelho, a roda e o facho do farol."""
+        rd = self.roda()
+        if rd:
+            x, y = rd
+            for k in range(4):
+                a = self.roda_ang + k * math.pi / 2
+                ca, sa = math.cos(a), math.sin(a)
+                setor = int((a % math.pi) / (math.pi / 4) + .5) % 4
+                r.car(x + ca * 1.6, y + sa * .8, "-\\|/"[setor], cor(.08, .5, .62 * luz), 1.0, True)
+                r.car(x + ca * 3.2, y + sa * 1.6, "#", cor(.08, .6, .7 * luz), 1.0, True)
+            r.car(x, y, "@", cor(.08, .6, .75 * luz), 1.0, True)
+        if self.aceso and self.visivel("farol"):
+            r.car(self.x_enfeite("farol"), CHAO - 3.2, "o", cor(.14, 1, .8), 1.1, True)
+            for d in range(3, 15, 2):
+                for abre in (-.1, 0, .1):
+                    x, y = self.facho(d, abre * (1 + d / 8))
+                    if 1.3 + self.nivel < y and 0 < x < LARGURA:
+                        r.car(x, y, "·" if d > 6 else "*", cor(.14, .75, .78 - d * .022), 1.0, True)
         if self.enfeites.get("navio", {}).get("visivel"):
             arte = ENFEITES["navio"][3]
             x0, y0 = self.x_enfeite("navio") - len(arte[0]) / 2, CHAO - len(arte) + .3
@@ -4227,6 +4487,22 @@ class Janela:
         g.add_separator()
         caixa(g, "Nadar em cardume", cfg["cardume"], liga("cardume"))
 
+        # -- corrida: so com a pista
+        if aq.tem("pista"):
+            g = grupo(m, "Corrida")
+            livres = aq.corredores()
+            if aq.corrida:
+                item(g, "Corrida em andamento", None, "disabled")
+            elif aq.noite:
+                item(g, "Os peixes estão dormindo", None, "disabled")
+            else:
+                for q in livres:
+                    preco(g, tr("Apostar em %s") % q.nome, APOSTA, lambda q=q: aq.iniciar_corrida(q.id),
+                          len(livres) >= 2)
+                item(g, "Só assistir", aq.iniciar_corrida, "normal" if len(livres) >= 2 else "disabled")
+                g.add_separator()
+                item(g, "Se o seu peixe ganhar, a aposta dobra", None, "disabled")
+
         # -- loja: tudo o que custa moedas
         g = grupo(m, tr("Loja   $%d") % aq.moedas)
         c = grupo(g, tr("Peixe novo (%d de %d)") % (len(aq.peixes), MAX_PEIXES), "normal" if aq.vagas() > 0 else "disabled")
@@ -4246,6 +4522,8 @@ class Janela:
             for k, (nome, valor) in catalogo.items():
                 if k in tem:
                     item(c, nome + tr(", já é seu"), None, "disabled")
+                elif k == "roda" and "pedra" not in aq.enfeites:
+                    item(c, nome + tr(", precisa da pedra de bolhas"), None, "disabled")
                 else:
                     preco(c, nome, valor, lambda k=k, f=comprar: f(k))
 
@@ -5675,6 +5953,16 @@ EN.update({
     "Peixe-voador": "Flying fish", "salta e plana fora da água": "jumps and glides out of the water",
     "Peixe-anjo": "Angelfish", "desliza perto das algas": "glides near the plants",
     "Navio naufragado": "Shipwreck", "Espelho": "Mirror",
+    "Pedra de bolhas": "Bubble stone", "Farol submarino": "Underwater lighthouse",
+    "Roda d'água": "Water wheel", "Pista de corrida": "Race track", ", precisa da pedra de bolhas": ", needs the bubble stone",
+    "Corrida": "Race", "Corrida em andamento": "Race in progress", "Os peixes estão dormindo": "The fish are asleep",
+    "Apostar em %s": "Bet on %s", "Só assistir": "Just watch", "Se o seu peixe ganhar, a aposta dobra": "If your fish wins, the bet doubles",
+    "corrida!": "race!", "vai!": "go!", "%s venceu! A aposta rendeu $%d": "%s won! The bet paid $%d",
+    "%s venceu a corrida": "%s won the race", "O plâncton está brilhando!": "The plankton is glowing!",
+    "Noite brilhante": "Glowing night", "viu o plâncton brilhar": "saw the plankton glow",
+    "Elevador de bolhas": "Bubble elevator", "10 subidas na corrente de bolhas": "10 rides up the bubble stream",
+    "Na torcida": "Cheering", "assistiu a uma corrida": "watched a race",
+    "Pé quente": "Lucky charm", "ganhou uma aposta na corrida": "won a bet on a race",
     "Museu vivo": "Living museum", "tiktaalik, náutilo e celacanto juntos": "tiktaalik, nautilus and coelacanth together",
     # visitantes
     "Polvo": "Octopus", "Tubarão": "Shark", "Baleia": "Whale", "Golfinho": "Dolphin", "Patos": "Ducks", "Navio": "Ship",

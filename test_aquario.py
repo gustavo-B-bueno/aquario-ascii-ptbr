@@ -294,6 +294,46 @@ class Vida(Base):
 
     @mock.patch.object(aq, "HORA_DORMIR", 25)
     @mock.patch.object(aq, "HORA_ACORDAR", 0)
+    def test_estruturas_bolhas_farol_plancton_corrida(self):
+        a = self.a
+        a.ocioso, a.moedas = 0, 500
+        a.peixes = [aq.Peixe({"especie": e, "xp": 300, "saciedade": 99, "humor": 80, "jeito": "brincalhao"})
+                    for e in ("comum", "espada", "palhaco")]
+        self.assertFalse(a.comprar_brinquedo("roda"))         # a roda precisa da pedra
+        self.assertTrue(a.comprar_enfeite("pedra"))
+        self.assertTrue(a.comprar_brinquedo("roda"))
+        self.assertIsNotNone(a.roda())
+        a.peixes[0].corrente = [0, a.t + 60]
+        for _ in range(30 * 20):
+            a.passo(1 / 30)
+        self.assertGreaterEqual(a.contas["correntes"], 1)      # subiu na coluna de bolhas
+        a.soltar_plancton()
+        n = len(a.plancton)
+        for _ in range(30 * 30):
+            a.passo(1 / 30)
+        self.assertLess(len(a.plancton), n)                     # cacaram o plancton
+        self.assertEqual(a.plancton_dia, a.hoje())
+        self.assertTrue(a.comprar_brinquedo("pista"))
+        moedas = a.moedas
+        alvo = a.peixes[0]
+        self.assertTrue(a.iniciar_corrida(alvo.id))
+        self.assertEqual(a.moedas, moedas - aq.APOSTA)
+        for _ in range(30 * 60):
+            a.passo(1 / 30)
+            if not a.corrida:
+                break
+        self.assertIsNone(a.corrida)
+        self.assertEqual(a.contas["corridas"], 1)
+        venceu = max(a.peixes, key=lambda q: q.coroa)
+        self.assertEqual(a.contas["apostas"], 1 if venceu is alvo else 0)
+        # cancelada (o peixe foi solto): a aposta volta
+        a.moedas = 100
+        self.assertTrue(a.iniciar_corrida(a.peixes[1].id))
+        a.peixes.pop(1)
+        a.passo(1 / 30)
+        self.assertIsNone(a.corrida)
+        self.assertEqual(a.moedas, 100)
+
     def test_especies_novas(self):
         a = self.a
         a.ocioso = 0

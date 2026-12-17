@@ -58,6 +58,7 @@ O guia completo, com cada função explicada, está em **[docs/FUNCOES.md](docs/
 
 **Peixes**
 
+- Pedra de bolhas com roda d'água, farol submarino, plâncton que brilha e pista de corrida com aposta
 - Até 12 peixes de 15 espécies: peixinho, palhaço, cascudo, baiacu, cavalo-marinho, água-viva, peixe-espada, betta, axolote, peixe-anjo, moreia, náutilo, peixe-voador, celacanto e tiktaalik. Na compra, Surpresa ou Escolher... (cor, corpo e nome)
 - Crescem em 6 fases, dormem à noite, seguem o mouse e mastigam ao comer
 - Cada um tem um jeito: curioso, tímido, guloso, brincalhão ou preguiçoso
