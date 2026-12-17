@@ -223,7 +223,9 @@ def album():
     fotos = j.album()
     if not fotos:
         return "sem fotos"
+    ini = time.perf_counter()
     jan = j.ver_album()
+    resultado["album_abriu_ms"] = round((time.perf_counter() - ini) * 1000)
     jan.lift()
     for _ in range(5):
         jan.update()
@@ -267,7 +269,7 @@ j.raiz.after(8700, lambda: medir("painel", painel))
 j.raiz.after(8850, lambda: medir("compra", compra))
 j.raiz.after(8950, lambda: medir("sobre", sobre))
 j.raiz.after(9700, lambda: medir("album", album))
-j.raiz.after(10600, terminar)
+j.raiz.after(14000, terminar)
 j.raiz.mainloop()
 print(json.dumps(resultado, indent=2, ensure_ascii=False))
 sys.exit(1 if falhas else 0)
