@@ -199,7 +199,10 @@ def compra():
 def sobre():
     """A janela Sobre: autor e licenca aparecem; Esc fecha."""
     jan = j.sobre()
-    jan.update()
+    jan.lift()
+    for _ in range(5):                        # da tempo para a janela aparecer antes da foto
+        jan.update()
+        time.sleep(.1)
     textos, pilha = [], [jan]
     while pilha:
         w = pilha.pop()
