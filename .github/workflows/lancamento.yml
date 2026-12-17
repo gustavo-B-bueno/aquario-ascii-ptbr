@@ -88,7 +88,7 @@ jobs:
               StringStruct('FileDescription', 'Aquario ASCII - peixes na area de trabalho'),
               StringStruct('FileVersion', '$v'),
               StringStruct('InternalName', 'AquarioASCII'),
-              StringStruct('LegalCopyright', 'MIT - github.com/gustavo-B-bueno/aquario-ascii-ptbr'),
+              StringStruct('LegalCopyright', '(c) 2026 Gustavo B. Bueno - PolyForm Noncommercial 1.0.0 - github.com/gustavo-B-bueno/aquario-ascii-ptbr'),
               StringStruct('OriginalFilename', 'AquarioASCII.exe'),
               StringStruct('ProductName', 'Aquario ASCII'),
               StringStruct('ProductVersion', '$v')])]),
@@ -121,6 +121,7 @@ jobs:
           $pth = (Get-ChildItem "$dest/python/python*._pth")[0].FullName
           Add-Content $pth "Lib"
           Copy-Item aquario.pyw "$dest/"
+          Copy-Item LICENSE "$dest/LICENSE.txt"
           Set-Content "$dest/Abrir o Aquario.cmd" '@start "" "%~dp0python\pythonw.exe" "%~dp0aquario.pyw"' -Encoding ascii
           @"
           Aquario ASCII - versao portatil
@@ -132,12 +133,26 @@ jobs:
           que pode ser lido e conferido em qualquer editor de texto.
 
           Codigo e documentacao: https://github.com/gustavo-B-bueno/aquario-ascii-ptbr
+
+          (c) 2026 Gustavo B. Bueno. Licenca PolyForm Noncommercial 1.0.0
+          (LICENSE.txt): uso pessoal, educacional e sem fins lucrativos e livre;
+          uso comercial so com autorizacao do autor.
           "@ | Set-Content "$dest/LEIA-ME.txt" -Encoding utf8
           & "$dest/python/python.exe" -c "import tkinter; r = tkinter.Tk(); r.destroy(); print('tkinter ok')"
           if ($LASTEXITCODE) { exit 1 }
           & "$dest/python/python.exe" "$dest/aquario.pyw" status
           if ($LASTEXITCODE) { exit 1 }
           Compress-Archive -Path "$dest" -DestinationPath AquarioASCII-portatil.zip
+      - name: Somas SHA-256 nas notas
+        if: steps.v.outputs.pular != '1'
+        shell: bash
+        run: |
+          { echo; echo "### Conferir se o arquivo é o oficial (SHA-256)"; echo; echo '```'
+            sha256sum dist/AquarioASCII.exe AquarioASCII-portatil.zip aquario.pyw | sed 's#  dist/#  #'
+            echo '```'; echo
+            echo "© 2026 Gustavo B. Bueno · [PolyForm Noncommercial 1.0.0](https://github.com/gustavo-B-bueno/aquario-ascii-ptbr/blob/main/LICENSE): uso pessoal livre, uso comercial só com autorização."
+          } >> notas.md
+          cat notas.md
       - name: Publica a release
         if: steps.v.outputs.pular != '1'
         uses: softprops/action-gh-release@v2

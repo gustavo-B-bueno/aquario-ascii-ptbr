@@ -10,6 +10,12 @@ So usa a biblioteca padrao do Python (3.8 ou mais novo).
   python aquario.pyw atualizar         baixa a versao mais nova do GitHub
 
 O save fica em  <sua pasta de usuario>/.aquario-ascii/save.json
+
+Copyright (c) 2026 Gustavo B. Bueno - https://github.com/gustavo-B-bueno/aquario-ascii-ptbr
+Licenca: PolyForm Noncommercial 1.0.0 (arquivo LICENSE). Uso pessoal, educacional e sem
+fins lucrativos e livre; uso comercial so com autorizacao do autor. Ao copiar ou modificar,
+mantenha este aviso e a linha abaixo.
+Required Notice: Copyright (c) 2026 Gustavo B. Bueno (https://github.com/gustavo-B-bueno/aquario-ascii-ptbr)
 """
 import base64
 import bisect
@@ -25,8 +31,9 @@ import zlib
 from functools import lru_cache
 from pathlib import Path
 
-VERSAO = "1.16.0"                  # suba a cada envio ao GitHub: e o que o atualizador compara
+VERSAO = "1.16.1"                  # suba a cada envio ao GitHub: e o que o atualizador compara
 REPOSITORIO = "gustavo-B-bueno/aquario-ascii-ptbr"
+AUTOR, LICENCA = "Gustavo B. Bueno", "PolyForm Noncommercial 1.0.0"
 
 # ----------------------------------------------------------------- idioma
 IDIOMA = "pt"
@@ -4987,6 +4994,7 @@ class Janela:
         g.add_separator()
         c = grupo(g, "Atualização")
         c.add_command(label="    %s %s" % (tr("Aquário ASCII"), VERSAO), state="disabled")
+        item(c, "Sobre o Aquário ASCII...", self.sobre, fecha=True)
         if nova:
             item(c, tr("Instalar a versão %s") % nome_versao(nova[1]), self.instalar, fecha=True)
         item(c, "Procurando..." if self.atualizador.ocupado else "Procurar agora",
@@ -5255,6 +5263,53 @@ class Janela:
 
     # -- criar o peixe na compra: cor, corpo e nome, com previa ao vivo
     PALETA = [i / 12 for i in range(12)]
+
+    def sobre(self):
+        """Janelinha com autor, versao, licenca e o link do repositorio oficial."""
+        tk = self.tk
+        j = tk.Toplevel(self.raiz)
+        j.overrideredirect(True)
+        j.attributes("-topmost", True)
+        j.configure(bg="#2b6a96")
+        fonte, fonte_b = (self.familia, 11), (self.familia, 11, "bold")
+        caixa = tk.Frame(j, bg=PAINEL, padx=16, pady=12)
+        caixa.pack(padx=1, pady=1)
+        tk.Label(caixa, text="><(((°>   %s %s" % (tr("Aquário ASCII"), VERSAO), font=fonte_b, bg=PAINEL,
+                 fg="#f0b84a").pack(anchor="w")
+        for texto, c in ((tr("Criado por %s") % AUTOR, "#e8eef5"),
+                         (tr("Licença %s") % LICENCA, "#e8eef5"),
+                         (tr("Uso pessoal, educacional e sem fins lucrativos: livre."), "#7f9bb8"),
+                         (tr("Uso comercial: só com autorização do autor."), "#7f9bb8"),
+                         (tr("Ao copiar ou modificar, mantenha o crédito."), "#7f9bb8")):
+            tk.Label(caixa, text=texto, font=fonte, bg=PAINEL, fg=c, justify="left").pack(anchor="w", pady=(6 if c != "#7f9bb8" else 0, 0))
+        url = "https://github.com/" + REPOSITORIO
+        link = tk.Label(caixa, text="github.com/" + REPOSITORIO, font=fonte, bg=PAINEL, fg="#5fb4ff", cursor="hand2")
+        link.pack(anchor="w", pady=(8, 0))
+        rodape = tk.Frame(caixa, bg=PAINEL)
+        rodape.pack(anchor="e", pady=(10, 0))
+
+        def fechar(e=None):
+            j.destroy()
+
+        def abrir(e=None):
+            import webbrowser
+            webbrowser.open(url)
+            fechar()
+        link.bind("<Button-1>", abrir)
+        for texto, acao, fundo in ((tr("Abrir no GitHub"), abrir, "#1f5a82"), ("x", fechar, "#25435e")):
+            b = tk.Label(rodape, text=" %s " % texto, font=fonte_b, bg=fundo, fg="#ffffff", cursor="hand2", pady=3)
+            b.pack(side="left", padx=(6, 0))
+            b.bind("<Button-1>", acao)
+        j.bind("<Escape>", fechar)
+        j.update_idletasks()
+        w, h = j.winfo_reqwidth(), j.winfo_reqheight()
+        x, y = getattr(self, "menu_xy", (self.raiz.winfo_rootx() + 40, self.raiz.winfo_rooty() + 20))
+        x = max(0, min(x, j.winfo_screenwidth() - w - 2))
+        y = max(0, min(y - h // 2, j.winfo_screenheight() - h - 2))
+        j.geometry("%dx%d+%d+%d" % (w, h, x, y))
+        j.focus_force()
+        self.janela_sobre = j
+        return j
 
     def escolher_peixe(self, especie):
         tk, aq = self.tk, self.aq
@@ -6251,6 +6306,11 @@ EN.update({
     "Peixe-voador": "Flying fish", "salta e plana fora da água": "jumps and glides out of the water",
     "Peixe-anjo": "Angelfish", "desliza perto das algas": "glides near the plants",
     "Navio naufragado": "Shipwreck", "Espelho": "Mirror",
+    "Sobre o Aquário ASCII...": "About ASCII Aquarium...", "Criado por %s": "Made by %s", "Licença %s": "License: %s",
+    "Uso pessoal, educacional e sem fins lucrativos: livre.": "Personal, educational and nonprofit use: free.",
+    "Uso comercial: só com autorização do autor.": "Commercial use: only with the author's permission.",
+    "Ao copiar ou modificar, mantenha o crédito.": "If you copy or change it, keep the credit.",
+    "Abrir no GitHub": "Open on GitHub",
     "Túnel de pedra": "Stone tunnel", "Ostra com pérola": "Pearl oyster", "Fonte termal": "Hot spring",
     "Sino submerso": "Sunken bell", "Ruínas de Atlântida": "Ruins of Atlantis", "Comedouro": "Feeder",
     "Caracol": "Snail", "Camarãozinho": "Little shrimp", "Pérola": "Pearl",

@@ -153,4 +153,16 @@ Em `.aquario-ascii`, dentro da sua pasta de usuário. O programa grava a cada 30
 
 ## Licença
 
-[MIT](LICENSE)
+© 2026 Gustavo B. Bueno. [PolyForm Noncommercial 1.0.0](LICENSE):
+
+- **Livre** para uso pessoal, educacional e sem fins lucrativos, incluindo copiar e modificar.
+- **Uso comercial** (vender, embutir num produto ou serviço pago) só com autorização do autor: abra uma issue aqui no repositório.
+- Ao copiar ou modificar, mantenha o aviso de copyright e a linha `Required Notice` do topo do `aquario.pyw` e do `LICENSE`.
+
+Versões publicadas até a 1.16.0 continuam sob a licença MIT com que foram distribuídas.
+
+### Versão oficial e cópias
+
+- A versão oficial é a deste repositório. Cada release traz o SHA-256 dos arquivos nas notas, para conferir se o que você baixou é o original.
+- O programa mostra autor e licença em Ajustes → Atualização → Sobre o Aquário ASCII.
+- Achou uma cópia sem crédito ou vendida sem autorização? Avise numa issue. Cópias no GitHub podem ser denunciadas pela [política de DMCA do GitHub](https://docs.github.com/pt/site-policy/content-removal-policies/dmca-takedown-policy).
