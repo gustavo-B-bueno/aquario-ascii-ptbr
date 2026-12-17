@@ -42,7 +42,7 @@ O Windows também pode avisar que o `.exe` é de um editor desconhecido, pelo me
 | Ctrl+Alt+H | Esconder e mostrar |
 | Ctrl+Alt+M | Abrir o menu |
 
-O guia completo, com cada função explicada, está em **[docs/FUNCOES.md](docs/FUNCOES.md)**.
+O guia completo, com cada função explicada, está em **[docs/FUNCOES.md](docs/FUNCOES.md)**. O que vem pela frente está no **[roadmap](docs/ROADMAP.md)**.
 
 ## O menu
 
