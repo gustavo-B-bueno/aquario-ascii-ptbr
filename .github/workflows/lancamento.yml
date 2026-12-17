@@ -148,7 +148,7 @@ jobs:
         shell: bash
         run: |
           { echo; echo "### Conferir se o arquivo é o oficial (SHA-256)"; echo; echo '```'
-            sha256sum dist/AquarioASCII.exe AquarioASCII-portatil.zip aquario.pyw | sed 's#  dist/#  #'
+            sha256sum dist/AquarioASCII.exe AquarioASCII-portatil.zip aquario.pyw | sed -E 's#[ *]+(dist/)?#  #'
             echo '```'; echo
             echo "© 2026 Gustavo B. Bueno · [PolyForm Noncommercial 1.0.0](https://github.com/gustavo-B-bueno/aquario-ascii-ptbr/blob/main/LICENSE): uso pessoal livre, uso comercial só com autorização."
           } >> notas.md
