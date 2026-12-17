@@ -31,7 +31,7 @@ import zlib
 from functools import lru_cache
 from pathlib import Path
 
-VERSAO = "1.16.1"                  # suba a cada envio ao GitHub: e o que o atualizador compara
+VERSAO = "1.17.0"                  # suba a cada envio ao GitHub: e o que o atualizador compara
 REPOSITORIO = "gustavo-B-bueno/aquario-ascii-ptbr"
 AUTOR, LICENCA = "Gustavo B. Bueno", "PolyForm Noncommercial 1.0.0"
 
@@ -108,6 +108,9 @@ def cor(h, s=1.0, l=0.6):
         h, l = .46 + h % 1 * .44, l * .94
     elif TEMA == "fosforo":                   # monitor antigo de uma cor so
         h, s = .36, .9
+    elif TEMA == "claro":                     # papel de parede claro: o que brilhava vira traco escuro
+        l = limitar(.95 - l * .85, .15, .9)
+        s *= .9
     elif TEMA == "natal":                     # vermelho, dourado, verde e gelo
         h %= 1
         if .47 < h < .62:
@@ -227,7 +230,8 @@ TEMAS = {
     "recife": ("Recife", 0, (10, 44, 82), (5, 21, 36), "#1a1710"),
     "abismo": ("Abismo", 40, (14, 10, 46), (2, 3, 14), "#0e0d1a"),
     "fosforo": ("Fósforo verde", 40, (4, 28, 13), (1, 10, 5), "#06140a"),
-    "natal": ("Natal", 40, (30, 52, 84), (14, 24, 48), "#2a3038")}
+    "natal": ("Natal", 40, (30, 52, 84), (14, 24, 48), "#2a3038"),
+    "claro": ("Claro, para papel de parede claro", 0, (214, 233, 245), (176, 210, 232), "#dccfb2")}
 
 # nome, preco, matiz, desenho
 ENFEITES = {
@@ -297,6 +301,10 @@ ENFEITES = {
         r"  |=|  ",
         r"  |#|  ",
         r" _|=|_ "])}
+BOLO = [
+    r"  i i i  ",
+    r" [~~~~~] ",
+    r" [_____] "]
 OSTRA_ABERTA = [
     r" .-----. ",
     r"  \   /  ",
@@ -552,7 +560,7 @@ RECADOS = ["beba água!", "alongue as costas", "hoje vai dar certo", "salve seu 
            "um abraço do mar", "faça um backup", "olhe para longe um pouco"]
 
 CONTAS = ("flocos", "carinhos", "focos", "limpezas", "podas", "filhotes", "lendarios", "garrafas", "aneis", "camaroes", "pegas", "presentes", "fotos",
-          "planctons", "corridas", "apostas", "correntes", "tuneis", "badaladas")
+          "planctons", "corridas", "apostas", "correntes", "tuneis", "badaladas", "ovinhos", "festas")
 # nome, descricao, secreta, teste
 CONQUISTAS = {
     "museu": ("Museu vivo", "tiktaalik, náutilo e celacanto juntos", False,
@@ -566,6 +574,8 @@ CONQUISTAS = {
     "flor": ("Mão verde", "uma planta cresceu até florir", False,
              lambda a: any(a.crescimento(pl) >= 1 for pl in a.plantas)),
     "tunel": ("Passagem secreta", "20 passagens pelo túnel", False, lambda a: a.contas["tuneis"] >= 20),
+    "pascoa": ("Caçador de ovos", "achou todos os ovinhos de Páscoa", False, lambda a: a.contas["ovinhos"] >= 5),
+    "parabens": ("Parabéns!", "um peixe fez aniversário", False, lambda a: a.contas["festas"] >= 1),
     "refeicao": ("Primeira refeição", "um peixe comeu", False, lambda a: a.contas["flocos"] >= 1),
     "banquete": ("Banquete", "200 flocos comidos", False, lambda a: a.contas["flocos"] >= 200),
     "carinho": ("Amigo dos peixes", "50 carinhos", False, lambda a: a.contas["carinhos"] >= 50),
@@ -659,12 +669,13 @@ class Peixe:
         # estruturas: subindo na corrente de bolhas [etapa, prazo], seguindo o facho do farol, coroa da corrida
         self.corrente, self.farol, self.coroa = None, 0.0, 0.0
         self.tunel, self.descansa = None, 0.0     # atravessando o tunel [lado, etapa, prazo]; nas ruinas
+        self.festa = int(_numero(d.get("festa"), 0, 0, 1e7))   # dia do ultimo aniversario comemorado
         self.tam = self.tamanho_alvo()
 
     def dados(self):
         return {k: getattr(self, k) for k in
                 ("id", "nome", "especie", "jeito", "matiz", "corpo", "xp", "saciedade", "humor", "ajuste", "nasceu",
-                 "lendario", "pais", "pais_id", "amigos", "confianca", "ult_carinho", "prefere")}
+                 "lendario", "pais", "pais_id", "amigos", "confianca", "ult_carinho", "prefere", "festa")}
 
     @property
     def fase(self):
@@ -1374,6 +1385,7 @@ class Aquario:
         self.corrida = None                   # corrida na pista em andamento
         self.roda_ang, self.roda_vel, self.prox_coluna, self.aceso = 0.0, 1.2, 0.0, False
         self.perola, self.badalo, self.prox_vapor, self.frio = False, 0.0, 0.0, False
+        self.bolo = None                      # aniversario em andamento: {"peixe", "x", "fim"}
         # caracol: posicao no caminho pelo vidro e pelo fundo; camarao: x, alvo, pulo
         self.caracol_u, self.camarao = random.uniform(0, 50), [LARGURA * .6, LARGURA * .6, 0.0]
         # o mouse: velocidade, ha quanto tempo esta parado e sustos por sacudir
@@ -1452,7 +1464,7 @@ class Aquario:
         self.contas = {k: int(_numero(contas.get(k), 0, 0, 1e9)) for k in CONTAS}
         self.conquistas = lista("conquistas", CONQUISTAS)
         self.vistos = set(lista("vistos", VISITANTES))
-        self.temas = {"recife"} | set(lista("temas", TEMAS))
+        self.temas = {"recife", "claro"} | set(lista("temas", TEMAS))
         if self.config["tema"] not in self.temas:
             self.config["tema"] = "recife"
         enf = e.get("enfeites") if isinstance(e.get("enfeites"), dict) else {}
@@ -1478,6 +1490,13 @@ class Aquario:
         self.mato = _numero(e.get("mato"), 0, 0, 100)
         self.coruja = e.get("coruja") is True
         self.plancton_dia = int(_numero(e.get("plancton_dia"), 0, 0, 1e7))
+        # dia em que o aquario foi instalado (saves antigos: o peixe mais velho)
+        self.instalado = _numero(e.get("instalado"), min((p.nasceu for p in self.peixes), default=time.time()), 0, 1e11)
+        self.festa_aquario = int(_numero(e.get("festa_aquario"), 0, 0, 1e7))
+        ov = e.get("ovinhos") if isinstance(e.get("ovinhos"), dict) else {}
+        self.ovinhos = {"ano": int(_numero(ov.get("ano"), 0, 0, 9999)),
+                        "achados": [int(i) for i in ov.get("achados", []) if isinstance(i, int) and 0 <= i < 5][:5]
+                        if isinstance(ov.get("achados"), list) else []}
         pl = e.get("plantas") if isinstance(e.get("plantas"), list) else []
         self.plantas = [{"x": _numero(q.get("x"), .5, 0, 1), "plantou": _numero(q.get("plantou"), time.time(), 0, 1e11),
                          "sorteio": int(_numero(q.get("sorteio"), 0, 0, 999))}
@@ -1520,7 +1539,8 @@ class Aquario:
                        "enfeites": self.enfeites, "brinquedos": self.brinquedos, "historico": self.historico, "sujeira": self.sujeira, "mato": self.mato,
                        "coruja": self.coruja, "ultimo_ovo": self.ultimo_ovo, "ovo": self.ovo,
                        "refeicoes": self.refeicoes, "diario": self.diario, "tesouros": self.tesouros,
-                       "plancton_dia": self.plancton_dia, "plantas": self.plantas}})
+                       "plancton_dia": self.plancton_dia, "plantas": self.plantas,
+                       "instalado": self.instalado, "festa_aquario": self.festa_aquario, "ovinhos": self.ovinhos}})
 
     def passar_tempo(self):
         agora = time.time()
@@ -2002,6 +2022,111 @@ class Aquario:
             if curiosos:
                 q = random.choice(curiosos)
                 q.olhar = [mx, my - 1, 4.0 if q.jeito == "curioso" else 2.0]
+
+    # -- datas: aniversarios, festa do aquario e Pascoa
+    @staticmethod
+    def completa_hoje(desde, agora=None):
+        """Meses completados hoje (0 se hoje nao e dia de festa): todo mes no 1o ano, depois todo ano."""
+        import calendar
+        a, b = time.localtime(desde), time.localtime(agora)
+        meses = (b.tm_year - a.tm_year) * 12 + b.tm_mon - a.tm_mon
+        if meses < 1 or b.tm_mday != min(a.tm_mday, calendar.monthrange(b.tm_year, b.tm_mon)[1]):
+            return 0
+        return meses if meses < 12 or meses % 12 == 0 else 0
+
+    @staticmethod
+    def idade_texto(meses):
+        if meses < 12:
+            return tr("1 mês") if meses == 1 else tr("%d meses") % meses
+        return tr("1 ano") if meses == 12 else tr("%d anos") % (meses // 12)
+
+    def confete(self, x, y, n=12):
+        for _ in range(n):
+            self.efeito(x + random.uniform(-4, 4), y, random.choice("*·'.,"), random.random(),
+                        random.uniform(-3, 3), random.uniform(-3, .5), random.uniform(1, 2))
+
+    def _aniversarios(self):
+        hoje = self.hoje()
+        if self.festa_aquario != hoje and (m := self.completa_hoje(self.instalado)) and m % 12 == 0:
+            self.festa_aquario = hoje
+            self.avisos = []
+            self.avisar(tr("O aquário faz %s!") % self.idade_texto(m))
+            for linha in self.resumo():
+                self.avisar(linha)
+            for k in range(6):
+                self.confete(LARGURA * (k + .5) / 6, 3 + self.nivel)
+            self.salvar()
+        if self.bolo or self.noite:
+            return
+        for p in self.peixes:
+            if p.festa != hoje and (m := self.completa_hoje(p.nasceu)):
+                p.festa = hoje
+                self.bolo = {"peixe": p, "x": limitar(p.x, 6, LARGURA - 6), "fim": self.t + 40}
+                p.humor = min(100, p.humor + 10)
+                self.contas["festas"] += 1
+                self.avisar(tr("%s faz %s!") % (p.nome, self.idade_texto(m)))
+                self.confete(p.x, p.y - 1)
+                self.salvar()
+                return
+
+    def resumo(self):
+        """Resumo do aquario ate aqui: filhotes, visitantes e melhores amigos."""
+        linhas = [tr("Desde %s: %d filhotes, %d de %d visitantes vistos")
+                  % (time.strftime("%d/%m/%Y", time.localtime(self.instalado)), self.contas["filhotes"],
+                     len(self.vistos), len(VISITANTES))]
+        vistos = set()
+        for p in self.peixes:
+            q = self.melhor_amigo(p)
+            if q and (q.id, p.id) not in vistos:
+                vistos.add((p.id, q.id))
+                linhas.append(tr("%s e %s: melhores amigos") % (p.nome, q.nome))
+        return linhas[:6]
+
+    def mostrar_resumo(self):
+        self.avisos = []
+        for linha in self.resumo():
+            self.avisar(linha)
+
+    def _festejar(self, dt):
+        b = self.bolo
+        if not b:
+            return
+        if self.t > b["fim"] or b["peixe"] not in self.peixes:
+            self.bolo = None
+        elif random.random() < dt * 1.5:
+            self.confete(b["x"], CHAO - 3, 3)
+
+    def pascoa_agora(self):
+        """Da quinta-feira santa ate a segunda depois da Pascoa."""
+        d = time.localtime()
+        p = time.mktime((*pascoa(d.tm_year), 12, 0, 0, 0, 0, -1))
+        hoje = time.mktime((d.tm_year, d.tm_mon, d.tm_mday, 12, 0, 0, 0, 0, -1))
+        return -3 <= round((hoje - p) / 86400) <= 1
+
+    def lugares_ovinhos(self):
+        """Os 5 ovinhos do ano, escondidos no fundo (sempre nos mesmos lugares no mesmo ano)."""
+        ano = time.localtime().tm_year
+        if self.ovinhos["ano"] != ano:
+            self.ovinhos = {"ano": ano, "achados": []}
+        rnd = random.Random(ano)
+        return [(rnd.uniform(.05, .95) * (LARGURA - 4) + 2, rnd.random()) for _ in range(5)]
+
+    def pegar_ovinho(self, x, y):
+        if not self.pascoa_agora() or abs(y - (CHAO - .45)) > 1.4:
+            return False
+        for i, (ox, _) in enumerate(self.lugares_ovinhos()):
+            if i not in self.ovinhos["achados"] and abs(x - ox) < 1.6:
+                self.ovinhos["achados"].append(i)
+                self.contas["ovinhos"] += 1
+                self.confete(ox, CHAO - 1, 6)
+                if len(self.ovinhos["achados"]) == 5:
+                    self.avisar(tr("Achou todos os ovinhos!"))
+                    self.ganhar(13)
+                else:
+                    self.ganhar(3)
+                self.salvar()
+                return True
+        return False
 
     def por_id(self, i):
         return next((q for q in self.peixes if q.id == i), None)
@@ -2642,6 +2767,7 @@ class Aquario:
         self.cuidar_do_dia()
         self.aceso = self.visivel("farol") and (self.noite or self.luz() < .8)
         self._estruturas_por_segundo()
+        self._aniversarios()
         if (not self.plancton and self.plancton_dia != self.hoje() and not self.noite and self.luz() < .8
                 and random.random() < 1 / 600 and self.plancton_hoje()):
             self.soltar_plancton()            # em algumas noites, ~10 min depois de escurecer
@@ -2769,6 +2895,7 @@ class Aquario:
         self._mexer_bola(dt)
         self._correr(dt)
         self._moradores(dt)
+        self._festejar(dt)
         if self.visivel("fonte"):             # a fonte termal solta bolhas quentes
             self.prox_vapor -= dt
             if self.prox_vapor <= 0:
@@ -3057,6 +3184,9 @@ class Aquario:
             dx = presa["x"] - p.x
             ax = presa["x"] - math.copysign(meio * .8, dx) if abs(dx) > meio else presa["x"]
             alvo, vel = (ax, presa["y"]), (14.0 if p.jeito == "guloso" else 12.0)
+        elif self.bolo and p is self.bolo["peixe"] and not dormindo:
+            bx = self.bolo["x"]               # o aniversariante nada em volta do bolo
+            alvo, vel = (bx + math.cos(self.t * 1.2) * (meio + 6), CHAO - 4.5 + math.sin(self.t * 2.4) * 1.2), 6.0
         elif not dormindo and p.acordando <= 0 and (caca := self.plancton_perto(p)):
             alvo, vel = caca, 7.0             # cacando o plancton que brilha
         elif p.acordando > 0:                 # acordando: fica no lugar, tremendo um pouco
@@ -3331,6 +3461,13 @@ class Aquario:
         sec("visita")
         if self.visita:
             self._desenhar_visita(r, luz)
+        sec("ovinhos")
+        if self.pascoa_agora():               # meio escondidos atras das algas
+            for i, (ox, h) in enumerate(self.lugares_ovinhos()):
+                if i not in self.ovinhos["achados"]:
+                    for k, ch in enumerate("()"):
+                        r.car(ox - .5 + k, CHAO - .45, ch, cor(h, .85, .7 * luz), 1.0, True)
+                    r.car(ox, CHAO - .45, "~", cor(h + .5, .8, .7 * luz), .8)
         sec("algas")
         for alga in self.alguns_algas():
             if alga[0] > LARGURA - 1:
@@ -3346,6 +3483,17 @@ class Aquario:
         for arte, x, y, h in self.figuras:
             self._figura(r, arte, x, y, h, .66 * luz)
         self._enfeites_vivos(r, luz)
+        sec("bolo")
+        if self.bolo:
+            bx = self.bolo["x"]
+            for j, linha in enumerate(BOLO):
+                for i, ch in enumerate(linha):
+                    if ch != " ":
+                        h = .95 if j == 1 else .08 if j == 2 else .12
+                        r.car(bx - len(linha) / 2 + i + .5, CHAO - 2.5 + j, ch, cor(h, .85, .78 * luz), 1.0, True)
+            for i in range(3):                # chamas das velinhas
+                ch = "'" if int(self.t * 6 + i) % 2 else "`"
+                r.car(bx - 2 + i * 2, CHAO - 3.4, ch, cor(.12, 1, .75), 1.0, True)
         sec("pista")
         if self.tem("pista"):
             x0, x1 = self.linha_corrida()
@@ -4676,7 +4824,7 @@ class Janela:
                 if e.y >= self.h - self.barra and bx - .4 <= ux <= bx + len(nome) + .4:
                     return self.botao(acao, e)
             return
-        if self.aq.pegar_moeda(x, y) or self.aq.pegar_perola(x, y):   # moeda afundando ou perola: pegou
+        if self.aq.pegar_moeda(x, y) or self.aq.pegar_perola(x, y) or self.aq.pegar_ovinho(x, y):
             return
         pl = self.aq.placa
         if pl and abs(x - pl["peixe"].x) < len(pl["texto"]) / 2 + 3 and abs(y - pl["peixe"].y) < pl["peixe"].alto() + 2.5:
@@ -4918,12 +5066,15 @@ class Janela:
         for k, (nome, valor, desenho) in TESOUROS.items():
             n = aq.tesouros.get(k, 0)
             caixa(c, (desenho + "  " + tr(nome) + ("  x%d" % n if n > 1 else "")) if n
-                  else tr("???: aparece ao limpar o aquário"), bool(n), None)
+                  else tr("???: vem da ostra" if k == "perola" else "???: aparece ao limpar o aquário"), bool(n), None)
         c = grupo(g, tr("Conquistas   %d de %d") % (len(aq.conquistas), len(CONQUISTAS)))
         for k, (nome, desc, secreta, _) in CONQUISTAS.items():
             tem = k in aq.conquistas
             caixa(c, tr("???: conquista secreta") if secreta and not tem else nome + ": " + desc, tem, None)
         item(g, "Árvore da família...", self.ver_familia)
+        item(g, "Resumo do aquário", aq.mostrar_resumo)
+        fotos = self.album()
+        item(g, tr("Álbum (%d)...") % len(fotos), self.ver_album, "normal" if fotos else "disabled", fecha=True)
         g.add_separator()
         pode = "normal" if WINDOWS else "disabled"
         item(g, "Tirar uma foto", self.tirar_foto, pode, fecha=True)    # o menu nao pode sair na foto
@@ -5263,6 +5414,108 @@ class Janela:
 
     # -- criar o peixe na compra: cor, corpo e nome, com previa ao vivo
     PALETA = [i / 12 for i in range(12)]
+
+    @staticmethod
+    def album():
+        """Fotos e GIFs tirados pelo aquario, do mais novo para o mais velho."""
+        try:
+            pasta = pasta_imagens()
+            return sorted((f for f in pasta.glob("aquario *") if f.suffix.lower() in (".png", ".gif")),
+                          key=lambda f: f.name, reverse=True)[:60]
+        except OSError:
+            return []
+
+    def ver_album(self, i=0):
+        """Galeria das fotos e GIFs, com a data, navegando com as setas."""
+        tk = self.tk
+        fotos = self.album()
+        if not fotos:
+            return
+        if getattr(self, "janela_album", None):
+            try:
+                self.janela_album.destroy()
+            except tk.TclError:
+                pass
+        j = tk.Toplevel(self.raiz)
+        j.overrideredirect(True)
+        j.attributes("-topmost", True)
+        j.configure(bg="#2b6a96")
+        fonte, fonte_b = (self.familia, 11), (self.familia, 11, "bold")
+        caixa = tk.Frame(j, bg=PAINEL, padx=14, pady=10)
+        caixa.pack(padx=1, pady=1)
+        titulo = tk.Label(caixa, font=fonte_b, bg=PAINEL, fg="#f0b84a")
+        titulo.pack(anchor="w")
+        quadro = tk.Label(caixa, bg="#0b1d2e", bd=0)
+        quadro.pack(pady=(8, 8))
+        estado = {"i": i, "quadros": [], "k": 0, "anima": None}
+
+        def carregar():
+            f = fotos[estado["i"]]
+            if estado["anima"]:
+                j.after_cancel(estado["anima"])
+                estado["anima"] = None
+            quadros = []
+            try:
+                if f.suffix.lower() == ".gif":
+                    while len(quadros) < 40:
+                        try:
+                            quadros.append(tk.PhotoImage(file=str(f), format="gif -index %d" % len(quadros)))
+                        except tk.TclError:
+                            break
+                else:
+                    quadros = [tk.PhotoImage(file=str(f))]
+            except tk.TclError:
+                quadros = []
+            reduz = max(1, math.ceil(max((q.width() for q in quadros), default=1) / 640),
+                        math.ceil(max((q.height() for q in quadros), default=1) / 360))
+            estado["quadros"] = [q.subsample(reduz) if reduz > 1 else q for q in quadros]
+            estado["k"] = 0
+            data = f.stem.replace("aquario ", "")
+            try:
+                data = time.strftime("%d/%m/%Y %H:%M", time.strptime(data, "%Y-%m-%d %H-%M-%S"))
+            except ValueError:
+                pass
+            titulo.configure(text="%s   %s   %d/%d" % (tr("GIF") if f.suffix.lower() == ".gif" else tr("Foto"), data,
+                                                       estado["i"] + 1, len(fotos)))
+            if estado["quadros"]:
+                quadro.configure(image=estado["quadros"][0], text="")
+            else:
+                quadro.configure(image="", text=tr("não consegui abrir"), fg="#7f9bb8", font=fonte)
+            if len(estado["quadros"]) > 1:
+                animar()
+
+        def animar():
+            estado["k"] = (estado["k"] + 1) % len(estado["quadros"])
+            quadro.configure(image=estado["quadros"][estado["k"]])
+            estado["anima"] = j.after(83, animar)
+
+        def passar(d):
+            estado["i"] = (estado["i"] + d) % len(fotos)
+            carregar()
+
+        def fechar(e=None):
+            j.destroy()
+        rodape = tk.Frame(caixa, bg=PAINEL)
+        rodape.pack(anchor="e")
+        for texto, acao, fundo in (("◄", lambda e: passar(1), "#25435e"), ("►", lambda e: passar(-1), "#25435e"),
+                                   (tr("Mostrar na pasta"), lambda e: self.mostrar_arquivo(fotos[estado["i"]]), "#1f5a82"),
+                                   ("x", fechar, "#25435e")):
+            b = tk.Label(rodape, text=" %s " % texto, font=fonte_b, bg=fundo, fg="#ffffff", cursor="hand2", pady=3)
+            b.pack(side="left", padx=(6, 0))
+            b.bind("<Button-1>", acao)
+        j.bind("<Escape>", fechar)
+        j.bind("<Left>", lambda e: passar(1))
+        j.bind("<Right>", lambda e: passar(-1))
+        carregar()
+        j.update_idletasks()
+        w, h = j.winfo_reqwidth(), j.winfo_reqheight()
+        x, y = getattr(self, "menu_xy", (self.raiz.winfo_rootx() + 40, self.raiz.winfo_rooty() + 20))
+        x = max(0, min(x, j.winfo_screenwidth() - w - 2))
+        y = max(0, min(y - h // 2, j.winfo_screenheight() - h - 2))
+        j.geometry("+%d+%d" % (x, y))
+        j.focus_force()
+        self.janela_album = j
+        return j
 
     def sobre(self):
         """Janelinha com autor, versao, licenca e o link do repositorio oficial."""
@@ -6306,6 +6559,15 @@ EN.update({
     "Peixe-voador": "Flying fish", "salta e plana fora da água": "jumps and glides out of the water",
     "Peixe-anjo": "Angelfish", "desliza perto das algas": "glides near the plants",
     "Navio naufragado": "Shipwreck", "Espelho": "Mirror",
+    "Claro, para papel de parede claro": "Light, for light wallpapers", "Caçador de ovos": "Egg hunter",
+    "achou todos os ovinhos de Páscoa": "found all the Easter eggs", "Parabéns!": "Happy birthday!",
+    "um peixe fez aniversário": "a fish had a birthday", "1 mês": "1 month", "%d meses": "%d months",
+    "1 ano": "1 year", "%d anos": "%d years", "O aquário faz %s!": "The aquarium turns %s!", "%s faz %s!": "%s turns %s!",
+    "Desde %s: %d filhotes, %d de %d visitantes vistos": "Since %s: %d babies, %d of %d visitors seen",
+    "%s e %s: melhores amigos": "%s and %s: best friends", "Achou todos os ovinhos!": "Found all the eggs!",
+    "???: vem da ostra": "???: comes from the oyster", "Resumo do aquário": "Aquarium summary",
+    "Álbum (%d)...": "Album (%d)...", "GIF": "GIF", "Foto": "Photo", "não consegui abrir": "couldn't open it",
+    "Mostrar na pasta": "Show in folder",
     "Sobre o Aquário ASCII...": "About ASCII Aquarium...", "Criado por %s": "Made by %s", "Licença %s": "License: %s",
     "Uso pessoal, educacional e sem fins lucrativos: livre.": "Personal, educational and nonprofit use: free.",
     "Uso comercial: só com autorização do autor.": "Commercial use: only with the author's permission.",

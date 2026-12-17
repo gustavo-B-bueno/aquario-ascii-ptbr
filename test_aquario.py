@@ -373,6 +373,45 @@ class Vida(Base):
         b = aq.Aquario()
         self.assertEqual(len(b.plantas), 1)
 
+    def test_datas_aniversarios_pascoa_tema_claro(self):
+        a = self.a
+        dia = 86400
+        agora = time.mktime((2027, 3, 15, 12, 0, 0, 0, 0, -1))
+        f = aq.Aquario.completa_hoje
+        self.assertEqual(f(time.mktime((2027, 2, 15, 9, 0, 0, 0, 0, -1)), agora), 1)     # 1 mes
+        self.assertEqual(f(time.mktime((2026, 7, 15, 9, 0, 0, 0, 0, -1)), agora), 8)
+        self.assertEqual(f(time.mktime((2025, 7, 15, 9, 0, 0, 0, 0, -1)), agora), 0)     # 20 meses: so todo ano
+        self.assertEqual(f(time.mktime((2025, 3, 15, 9, 0, 0, 0, 0, -1)), agora), 24)
+        self.assertEqual(f(time.mktime((2027, 1, 31, 9, 0, 0, 0, 0, -1)),
+                           time.mktime((2027, 2, 28, 12, 0, 0, 0, 0, -1))), 1)            # dia 31 vira o ultimo do mes
+        self.assertEqual(f(agora - 3 * dia, agora), 0)
+        p = a.peixes[0]
+        p.nasceu = time.time() - 400 * dia
+        hoje = time.localtime()
+        p.nasceu = time.mktime((hoje.tm_year - 1, hoje.tm_mon, min(hoje.tm_mday, 28), 10, 0, 0, 0, 0, -1))
+        if hoje.tm_mday <= 28:
+            a.noite = False
+            a._aniversarios()
+            self.assertIsNotNone(a.bolo)
+            self.assertEqual(p.festa, a.hoje())
+            a.bolo = None
+            a._aniversarios()
+            self.assertIsNone(a.bolo)                 # so uma festa por dia
+        self.assertTrue(a.resumo())
+        with mock.patch.object(aq.Aquario, "pascoa_agora", return_value=True):
+            lugares = a.lugares_ovinhos()
+            for ox, _ in lugares:
+                self.assertTrue(a.pegar_ovinho(ox, aq.CHAO - .45))
+            self.assertEqual(a.contas["ovinhos"], 5)
+            self.assertFalse(a.pegar_ovinho(lugares[0][0], aq.CHAO - .45))
+        self.assertIn("claro", a.temas)
+        aq.usar_tema("claro")
+        try:                                      # o que era claro vira escuro
+            self.assertLess(sum(int(aq.cor(.5, .5, .9)[i:i + 2], 16) for i in (1, 3, 5)),
+                            sum(int(aq.cor(.5, .5, .2)[i:i + 2], 16) for i in (1, 3, 5)))
+        finally:
+            aq.usar_tema("recife")
+
     def test_especies_novas(self):
         a = self.a
         a.ocioso = 0

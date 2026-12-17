@@ -60,6 +60,7 @@ The full guide, with every feature explained, is in **[docs/FEATURES.md](docs/FE
 
 **Fish**
 
+- Fish and aquarium birthdays, Easter eggs, a photo and GIF album and a light theme
 - Tunnel, pearl oyster, hot spring, bell, ruins of Atlantis, feeder, snail, little shrimp and plants you sow
 - Bubble stone with a water wheel, underwater lighthouse, glowing plankton and a race track with bets
 - Up to 12 fish of 15 species: little fish, clownfish, pleco, pufferfish, seahorse, jellyfish, swordfish, betta, axolotl, angelfish, moray eel, nautilus, flying fish, coelacanth and tiktaalik. When buying, Surprise or Choose... (color, body and name)

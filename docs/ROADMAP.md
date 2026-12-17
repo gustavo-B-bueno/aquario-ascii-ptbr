@@ -74,11 +74,11 @@ Enfeites novos, cada um com um jeito próprio de os peixes usarem.
 
 ## Datas, memórias e personalização
 
-- [ ] **Aniversário dos peixes.** No dia em que o peixe completa mais um ano (ou mês, nos primeiros meses), aparece um bolinho em ASCII e confete em volta dele.
-- [ ] **Aniversário do aquário.** Uma pequena festa no dia em que ele foi instalado, com um resumo do ano: peixes nascidos, visitantes vistos e o melhor amigo de cada um.
-- [ ] **Páscoa.** Ovinhos coloridos escondidos no fundo, para achar com o mouse.
-- [ ] **Álbum na Coleção.** As fotos e GIFs tirados ficam numa galeria dentro do aquário, com a data.
-- [ ] **Tema claro.** Água e letras pensadas para papel de parede claro.
+- [x] **Aniversário dos peixes.** No dia em que o peixe completa mais um ano (ou mês, nos primeiros meses), aparece um bolinho em ASCII e confete em volta dele.
+- [x] **Aniversário do aquário.** Uma pequena festa no dia em que ele foi instalado, com um resumo do ano: peixes nascidos, visitantes vistos e o melhor amigo de cada um.
+- [x] **Páscoa.** Ovinhos coloridos escondidos no fundo, para achar com o mouse.
+- [x] **Álbum na Coleção.** As fotos e GIFs tirados ficam numa galeria dentro do aquário, com a data.
+- [x] **Tema claro.** Água e letras pensadas para papel de parede claro.
 - [x] **Criar o peixe na compra.** Ao comprar, escolher entre **Surpresa** (sorteado, como hoje) e **Escolher...**, que abre uma janelinha própria no estilo do menu: prévia do peixe ao vivo, paleta de cores e, no peixinho, o formato do corpo. O jeito continua sorteado.
 
 ## Etapa C: maiores
@@ -106,6 +106,7 @@ Ideias discutidas e deixadas de lado, para não serem esquecidas:
 
 ## Já feito
 
+- **Datas, memórias e personalização (1.17.0):** aniversário dos peixes e do aquário, ovinhos de Páscoa, álbum e tema claro.
 - **Licença e autoria (1.16.1):** PolyForm Noncommercial 1.0.0, aviso de autoria no código, janela Sobre e SHA-256 nas notas das releases.
 - **Estruturas e etapa B, parte 2 (1.16.0):** túnel, ostra com pérola, fonte termal, sino, comedouro, ruínas de Atlântida, pequenos moradores e plantas.
 - **Estruturas e etapa B, parte 1 (1.15.0):** pedra de bolhas e roda d'água, farol submarino e plâncton que brilha, pista de corrida com aposta.
