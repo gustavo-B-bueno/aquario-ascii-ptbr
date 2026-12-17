@@ -31,7 +31,7 @@ import zlib
 from functools import lru_cache
 from pathlib import Path
 
-VERSAO = "1.17.0"                  # suba a cada envio ao GitHub: e o que o atualizador compara
+VERSAO = "1.18.0"                  # suba a cada envio ao GitHub: e o que o atualizador compara
 REPOSITORIO = "gustavo-B-bueno/aquario-ascii-ptbr"
 AUTOR, LICENCA = "Gustavo B. Bueno", "PolyForm Noncommercial 1.0.0"
 
@@ -153,7 +153,11 @@ JEITOS = {"curioso": "curioso", "timido": "tímido", "guloso": "guloso",
 BRINQUEDOS = {"bola": ("Bolinha", 15), "anel": ("Anel de mergulho", 25),
               "roda": ("Roda d'água", 30), "pista": ("Pista de corrida", 40),
               "comedouro": ("Comedouro", 25), "caracol": ("Caracol", 20), "camaraozinho": ("Camarãozinho", 25)}
-MORADORES = ("caracol", "camaraozinho")  # limpam o aquario devagar, sozinhos
+MORADORES = ("caracol", "camaraozinho")
+# truque -> (nome, duracao em s, o que fazer com o mouse)
+TRUQUES = {"volta": ("dar uma volta", 1.6, "desenhe um círculo com o mouse perto dele"),
+           "salto": ("saltar", 1.3, "clique duas vezes nele")}
+VEZES_TRUQUE = 5                          # repeticoes ate o truque ficar aprendido  # limpam o aquario devagar, sozinhos
 PRECO_SEMENTE, MAX_PLANTAS = 15, 6
 APOSTA = 10                              # quanto custa apostar num peixe da corrida (ganha o dobro)
 PRECO_CAMARAO = 5
@@ -560,7 +564,7 @@ RECADOS = ["beba água!", "alongue as costas", "hoje vai dar certo", "salve seu 
            "um abraço do mar", "faça um backup", "olhe para longe um pouco"]
 
 CONTAS = ("flocos", "carinhos", "focos", "limpezas", "podas", "filhotes", "lendarios", "garrafas", "aneis", "camaroes", "pegas", "presentes", "fotos",
-          "planctons", "corridas", "apostas", "correntes", "tuneis", "badaladas", "ovinhos", "festas")
+          "planctons", "corridas", "apostas", "correntes", "tuneis", "badaladas", "ovinhos", "festas", "truques", "cartoes")
 # nome, descricao, secreta, teste
 CONQUISTAS = {
     "museu": ("Museu vivo", "tiktaalik, náutilo e celacanto juntos", False,
@@ -576,6 +580,9 @@ CONQUISTAS = {
     "tunel": ("Passagem secreta", "20 passagens pelo túnel", False, lambda a: a.contas["tuneis"] >= 20),
     "pascoa": ("Caçador de ovos", "achou todos os ovinhos de Páscoa", False, lambda a: a.contas["ovinhos"] >= 5),
     "parabens": ("Parabéns!", "um peixe fez aniversário", False, lambda a: a.contas["festas"] >= 1),
+    "truque": ("Adestrador", "um peixe aprendeu um truque", False,
+               lambda a: any(n >= VEZES_TRUQUE for p in a.peixes for n in p.truques.values())),
+    "cartao": ("Cartão de visita", "salvou o cartão de um peixe", False, lambda a: a.contas["cartoes"] >= 1),
     "refeicao": ("Primeira refeição", "um peixe comeu", False, lambda a: a.contas["flocos"] >= 1),
     "banquete": ("Banquete", "200 flocos comidos", False, lambda a: a.contas["flocos"] >= 200),
     "carinho": ("Amigo dos peixes", "50 carinhos", False, lambda a: a.contas["carinhos"] >= 50),
@@ -670,12 +677,18 @@ class Peixe:
         self.corrente, self.farol, self.coroa = None, 0.0, 0.0
         self.tunel, self.descansa = None, 0.0     # atravessando o tunel [lado, etapa, prazo]; nas ruinas
         self.festa = int(_numero(d.get("festa"), 0, 0, 1e7))   # dia do ultimo aniversario comemorado
+        tq = d.get("truques") if isinstance(d.get("truques"), dict) else {}
+        self.truques = {k: int(_numero(tq.get(k), 0, 0, 999)) for k in TRUQUES if tq.get(k)}  # vezes ensinado
+        mo = d.get("momentos") if isinstance(d.get("momentos"), list) else []
+        self.momentos = [[_numero(m[0], 0, 0, 1e11), str(m[1])[:60]] for m in mo
+                         if isinstance(m, list) and len(m) == 2][-10:]
+        self.truque = None                        # truque em andamento: [tipo, inicio, x, y, lado]
         self.tam = self.tamanho_alvo()
 
     def dados(self):
         return {k: getattr(self, k) for k in
                 ("id", "nome", "especie", "jeito", "matiz", "corpo", "xp", "saciedade", "humor", "ajuste", "nasceu",
-                 "lendario", "pais", "pais_id", "amigos", "confianca", "ult_carinho", "prefere", "festa")}
+                 "lendario", "pais", "pais_id", "amigos", "confianca", "ult_carinho", "prefere", "festa", "truques", "momentos")}
 
     @property
     def fase(self):
@@ -1391,6 +1404,7 @@ class Aquario:
         # o mouse: velocidade, ha quanto tempo esta parado e sustos por sacudir
         self.cursor_ant, self.cursor_vel, self.parado = None, 0.0, 0.0
         self.rastro, self.espanto = [], 0.0
+        self.caminho = []                     # posicoes recentes do mouse: circulos ensinam truques
         self.encontros = {}                   # par de amigos -> ultima vez que estavam juntos
         self.online, self.ritmo, self.calor = True, .5, 0.0
         self.ult_save, self.salvou, self.segundo = 0.0, True, 0.0
@@ -1860,6 +1874,7 @@ class Aquario:
         c, self.corrida = self.corrida, None
         p.coroa = self.t + 10
         p.humor = min(100, p.humor + 6)
+        self.lembrar(p, tr("venceu uma corrida"))
         self.contas["corridas"] += 1
         if c["aposta"] and c["aposta"][0] == p.id:
             self.contas["apostas"] += 1
@@ -2065,6 +2080,7 @@ class Aquario:
                 p.humor = min(100, p.humor + 10)
                 self.contas["festas"] += 1
                 self.avisar(tr("%s faz %s!") % (p.nome, self.idade_texto(m)))
+                self.lembrar(p, tr("fez %s") % self.idade_texto(m))
                 self.confete(p.x, p.y - 1)
                 self.salvar()
                 return
@@ -2128,6 +2144,89 @@ class Aquario:
                 return True
         return False
 
+    # -- truques: so os mansos aprendem
+    def ensinavel(self, p):
+        return (p.confianca >= 65 and not p.dormindo and not p.preso and not p.voo and p.acordando <= 0
+                and p.especie != "medusa" and not (self.corrida and p.id in self.corrida["raia"]))
+
+    def truque(self, p, tipo, ensinado=True):
+        """Comeca o truque. Ensinado pelo mouse conta para aprender; sozinho, so os ja aprendidos."""
+        if p.truque or not self.ensinavel(p):
+            if ensinado and p.confianca < 65 and not p.dormindo:
+                self.emote(p, "?", .6)        # ainda nao confia o bastante para aprender
+            return False
+        meio, lado = p.meio(self.terminal), p.lado if abs(p.lado) > .3 else 1
+        alcance = 4 if tipo == "volta" else 6
+        if not meio + 1 < p.x + math.copysign(alcance, lado) < LARGURA - meio - 1:
+            lado = -lado                      # sem espaco na frente: vira para o outro lado
+        p.truque = [tipo, self.t, p.x, p.y, math.copysign(1, lado)]
+        if ensinado:
+            n = p.truques.get(tipo, 0)
+            p.truques[tipo] = min(VEZES_TRUQUE, n + 1)
+            self.confiar(p, 1)
+            if n + 1 == VEZES_TRUQUE:
+                self.contas["truques"] += 1
+                self.avisar(tr("%s aprendeu a %s!") % (p.nome, tr(TRUQUES[tipo][0])))
+                self.lembrar(p, tr("aprendeu a %s") % tr(TRUQUES[tipo][0]))
+                self.salvar()
+        return True
+
+    def fazer_truque(self, p, dt):
+        tipo, t0, x0, y0, lado = p.truque
+        k = (self.t - t0) / TRUQUES[tipo][1]
+        meio, alto = p.meio(self.terminal), p.alto(self.terminal)
+        if k >= 1:
+            p.truque = None
+            p.humor = min(100, p.humor + 2)
+            return
+        if tipo == "volta":                   # um looping: para frente, para cima e de volta
+            a = 2 * math.pi * k
+            x, y = x0 + lado * 3.5 * math.sin(a), y0 - 1.7 * (1 - math.cos(a))
+        else:                                 # salto em arco, ate perto da superficie
+            x, y = x0 + lado * 6 * k, y0 - 4.5 * math.sin(math.pi * k)
+        x = limitar(x, meio + .4, LARGURA - meio - .4)
+        topo = 1.6 + self.nivel + .9 * alto
+        if y < topo:
+            if tipo == "salto" and p.y >= topo:
+                self.respingo(x, topo - .4)
+            y = topo
+        y = min(y, CHAO - .2 - alto)
+        p.vx, p.vy = (x - p.x) / max(dt, 1e-3), (y - p.y) / max(dt, 1e-3)
+        p.x, p.y = x, y
+        if abs(p.vx) > .5:
+            p.virando = math.copysign(1, p.vx)
+        p.lado += limitar(p.virando - p.lado, -10 * dt, 10 * dt)
+        p.fase_nado += dt * 7
+        self._rastrear(p)
+
+    def circulo_do_mouse(self):
+        """O mouse desenhou um circulo nos ultimos 2 s? Devolve o centro (ou None)."""
+        pts = [(x, y * 2) for _, x, y in self.caminho]
+        if len(pts) < 12:
+            return None
+        cx, cy = sum(x for x, _ in pts) / len(pts), sum(y for _, y in pts) / len(pts)
+        raios = [math.hypot(x - cx, y - cy) for x, y in pts]
+        r = sum(raios) / len(raios)
+        if not 2.5 <= r <= 16 or max(raios) > r * 1.8 or min(raios) < r * .35:
+            return None
+        giro, ant = 0.0, None
+        for x, y in pts:
+            a = math.atan2(y - cy, x - cx)
+            if ant is not None:
+                giro += (a - ant + math.pi) % (2 * math.pi) - math.pi
+            ant = a
+        return (cx, cy / 2, r) if abs(giro) > 1.8 * math.pi else None
+
+    def _ver_truques(self):
+        c = self.circulo_do_mouse()
+        if c:
+            self.caminho = []
+            cx, cy, r = c
+            perto = [q for q in self.peixes if math.hypot(q.x - cx, (q.y - cy) * 2) < r + 10]
+            alvo = min(perto, key=lambda q: math.hypot(q.x - cx, (q.y - cy) * 2), default=None)
+            if alvo:
+                self.truque(alvo, "volta")
+
     def por_id(self, i):
         return next((q for q in self.peixes if q.id == i), None)
 
@@ -2150,7 +2249,10 @@ class Aquario:
                 perto = abs(p.x - q.x) < 8 and abs(p.y - q.y) < 3
                 if perto:                     # tempo juntos vira amizade: ~2,5 min perto ja e amigo
                     for a, b in ((p, q), (q, p)):
-                        a.amigos[b.id] = min(100.0, a.amigos.get(b.id, 0) + .2)
+                        antes = a.amigos.get(b.id, 0)
+                        a.amigos[b.id] = min(100.0, antes + .2)
+                        if antes < self.AMIGO <= a.amigos[b.id]:
+                            self.lembrar(a, tr("ficou amigo de %s") % b.nome)
                 if p.amigos.get(q.id, 0) >= self.AMIGO:
                     par = tuple(sorted((p.id, q.id)))
                     if perto:
@@ -2295,17 +2397,20 @@ class Aquario:
         c = self.cursor
         if not c or not self.cursor_ant or dt <= 0:
             self.cursor_ant, self.cursor_vel, self.parado = c, 0.0, 0.0
-            self.rastro = []
+            self.rastro, self.caminho = [], []
             return
         dx, dy = c[0] - self.cursor_ant[0], c[1] - self.cursor_ant[1]
         self.cursor_ant = c
         self.cursor_vel += (math.hypot(dx, dy * 2) / dt - self.cursor_vel) * min(1, dt * 8)
         self.parado = self.parado + dt if self.cursor_vel < 1.5 else 0.0
-        self.rastro = [x for x in self.rastro if self.t - x[0] < .7] + [(self.t, dx)]
+        self.rastro = [x for x in self.rastro if self.t - x[0] < .7] + [(self.t, dx, dy)]
         trocas = sum(1 for a, b in zip(self.rastro, self.rastro[1:]) if a[1] * b[1] < 0 and abs(b[1]) > .4)
         andou = sum(abs(x[1]) for x in self.rastro)
-        if trocas >= 3 and andou > 25 and self.t > self.espanto:
-            self.sacudiu(c)
+        vertical = sum(abs(x[2]) * 2 for x in self.rastro)
+        if trocas >= 3 and andou > 25 and vertical < andou * .6 and self.t > self.espanto:
+            self.sacudiu(c)                   # vai e volta na horizontal (um circulo nao conta)
+        elif math.hypot(dx, dy) > 0:
+            self.caminho = [x for x in self.caminho if self.t - x[0] < 2.0] + [(self.t, c[0], c[1])]
 
     def sacudiu(self, c):
         self.espanto, self.rastro = self.t + 4, []
@@ -2590,8 +2695,14 @@ class Aquario:
                                 "geracao": max(g) + 1 if g else 1, "lendario": p.lendario,
                                 "origem": origem, "saiu": False}
 
+    def lembrar(self, p, texto):
+        """Momento marcante do peixe, para o cartao: guarda o primeiro e os mais recentes."""
+        p.momentos = (p.momentos[:1] + p.momentos[1:][-8:] + [[time.time(), texto]])[-10:]
+
     def _chegar(self, p, origem="loja", pais=()):
         self.registrar(p, origem, pais)
+        self.lembrar(p, {"loja": tr("chegou da loja"), "ovo": tr("nasceu no aquário"),
+                         "amigo": tr("chegou de presente")}.get(origem, tr("chegou ao aquário")))
         self.peixes.append(p)
         self.salvar()
         return p
@@ -2681,6 +2792,9 @@ class Aquario:
         self.contas["lendarios"] += p.lendario
         self.festa(p.x, p.y)
         self.avisar(tr("Nasceu %s%s!") % (p.nome, tr(", um peixe lendário") if p.lendario else ""))
+        for pai in map(self.por_id, o.get("pais_id", [])):
+            if pai:
+                self.lembrar(pai, tr("teve um filhote: %s") % p.nome)
         self.ganhar(10)
         return self._chegar(p, "ovo", o.get("pais_id", []))
 
@@ -2768,6 +2882,11 @@ class Aquario:
         self.aceso = self.visivel("farol") and (self.noite or self.luz() < .8)
         self._estruturas_por_segundo()
         self._aniversarios()
+        self._ver_truques()
+        for p in self.peixes:                 # os aprendidos fazem sozinhos de vez em quando
+            feitos = [k for k, n in p.truques.items() if n >= VEZES_TRUQUE]
+            if feitos and p.humor > 60 and random.random() < 1 / 150:
+                self.truque(p, random.choice(feitos), ensinado=False)
         if (not self.plancton and self.plancton_dia != self.hoje() and not self.noite and self.luz() < .8
                 and random.random() < 1 / 600 and self.plancton_hoje()):
             self.soltar_plancton()            # em algumas noites, ~10 min depois de escurecer
@@ -3125,6 +3244,8 @@ class Aquario:
             return
         if p.voo:                             # peixe-voador planando fora da agua
             return self.voar(p, dt)
+        if p.truque:
+            return self.fazer_truque(p, dt)
         if p.olhar:
             p.olhar[2] -= dt
             if p.olhar[2] <= 0:
@@ -3393,6 +3514,7 @@ class Aquario:
                     self.bolhas.append([boca + random.uniform(-.5, .5), p.y - .4, random.random() * 6, .2])
                 if p.fase > antes:
                     self.efeito(p.x, p.y - 1.8, tr("%s cresceu!") % p.nome, .15, 0, -.8, 3.0)
+                    self.lembrar(p, tr("virou %s") % FASES[p.fase][1])
                     self.ganhar(5)
                     self.festa(p.x, p.y)
                     self.salvar()
@@ -4834,6 +4956,11 @@ class Janela:
         if v and abs(x - v["x"]) < 8 and abs(y - v["y"] - 1.5) < 2.5:
             self.aq.abrir_garrafa()
         elif p:
+            ult = getattr(self, "ult_clique", (None, 0.0))
+            self.ult_clique = (p, time.time())
+            if ult[0] is p and time.time() - ult[1] < .45:     # clique duplo: salto
+                self.aq.truque(p, "salto")
+                return
             self.foco = p
             self.aq.carinho(p)
         else:
@@ -4921,6 +5048,12 @@ class Janela:
         item(g, tr("Confiança em você: %s") % tr("alta (manso)" if p.confianca >= 65 else
                                                  "baixa (arisco)" if p.confianca < 30 else "média"),
              None, "disabled")
+        for k, (nome_t, _, como) in TRUQUES.items():
+            n = p.truques.get(k, 0)
+            item(g, tr("Truque, %s: %s") % (tr(nome_t), tr("aprendido") if n >= VEZES_TRUQUE else
+                                             "%d/%d (%s)" % (n, VEZES_TRUQUE, tr(como) if p.confianca >= 65
+                                                              else tr("precisa ser manso"))), None, "disabled")
+        item(g, tr("Cartão de %s...") % p.nome, lambda: self.cartao(p), fecha=True)
         item(g, tr("Renomear %s...") % p.nome, lambda: self.renomear(p))
         item(g, tr("Aumentar %s") % p.nome, lambda: aq.redimensionar(p, .1))
         item(g, tr("Diminuir %s") % p.nome, lambda: aq.redimensionar(p, -.1))
@@ -5472,7 +5605,8 @@ class Janela:
             estado["k"] = 0
             data = f.stem.replace("aquario ", "")
             try:
-                data = time.strftime("%d/%m/%Y %H:%M", time.strptime(data, "%Y-%m-%d %H-%M-%S"))
+                data = (time.strftime("%d/%m/%Y %H:%M", time.strptime(data[:19], "%Y-%m-%d %H-%M-%S"))
+                        + data[19:])
             except ValueError:
                 pass
             titulo.configure(text="%s   %s   %d/%d" % (tr("GIF") if f.suffix.lower() == ".gif" else tr("Foto"), data,
@@ -5515,6 +5649,94 @@ class Janela:
         j.geometry("+%d+%d" % (x, y))
         j.focus_force()
         self.janela_album = j
+        return j
+
+    def cartao(self, p):
+        """Cartao do peixe: desenho, idade, amigo, confianca, comida, truques e momentos marcantes."""
+        tk, aq = self.tk, self.aq
+        j = tk.Toplevel(self.raiz)
+        j.overrideredirect(True)
+        j.attributes("-topmost", True)
+        j.configure(bg="#2b6a96")
+        fonte, fonte_b = (self.familia, 11), (self.familia, 11, "bold")
+        caixa = tk.Frame(j, bg=PAINEL, padx=14, pady=10)
+        caixa.pack(padx=1, pady=1)
+        L, A = 560, 330
+        tela = tk.Canvas(caixa, width=L, height=A, bg="#0b1d2e", highlightthickness=0, bd=0)
+        tela.pack()
+        tela.create_rectangle(3, 3, L - 3, A - 3, outline=cor(p.matiz, .6, .45), width=2)
+        arte = arte_peixe(p.especie, p.corpo, max(2, p.fase), False, 0)
+        n, alt = len(arte[0]), len(arte)
+        for jj, linha in enumerate(arte):
+            for i, ch in enumerate(linha):
+                if ch != " ":
+                    rabo = 1 - i / max(1, n - 1)
+                    c = cor(.55, .4, .97) if ch == "°" else cor(p.matiz + rabo * .13, 1, .6)
+                    tela.create_text(110 + (i - (n - 1) / 2) * 13, 80 + (jj - (alt - 1) / 2) * 19, text=ch, fill=c,
+                                     font=(self.familia, 13, "bold"))
+        tela.create_text(215, 30, text=p.nome, anchor="w", fill="#f0b84a", font=(self.familia, 16, "bold"))
+        especie = ESPECIES[p.especie][0] + (tr(", lendário") if p.lendario else "")
+        tela.create_text(215, 56, text="%s, %s, %s" % (tr(especie), FASES[p.fase][1], JEITOS[p.jeito]),
+                         anchor="w", fill="#e8eef5", font=fonte)
+        dias = int((time.time() - p.nasceu) // 86400)
+        amigo = aq.melhor_amigo(p)
+        feitos = [tr(TRUQUES[k][0]) for k, v in p.truques.items() if v >= VEZES_TRUQUE]
+        dados = [(tr("Idade"), tr("%d dias, desde %s") % (dias, time.strftime("%d/%m/%Y", time.localtime(p.nasceu)))),
+                 (tr("Melhor Amigo"), amigo.nome if amigo else "—"),
+                 (tr("Confiança"), "%d%%" % p.confianca),
+                 (tr("Comida Preferida"), tr("camarão") if p.prefere == "camarao" else tr("flocos")),
+                 (tr("Truques"), ", ".join(feitos) if feitos else "—")]
+        for i, (rot, val) in enumerate(dados):
+            tela.create_text(215, 86 + i * 21, text=rot, anchor="w", fill="#7f9bb8", font=fonte)
+            tela.create_text(375, 86 + i * 21, text=val, anchor="w", fill="#e8eef5", font=fonte)
+        tela.create_text(20, 200, text=tr("Momentos Marcantes"), anchor="w", fill="#f0b84a", font=fonte_b)
+        momentos = p.momentos[-5:] or [[p.nasceu, tr("chegou ao aquário")]]
+        for i, (quando, texto) in enumerate(momentos):
+            tela.create_text(20, 224 + i * 19, text="%s  %s" % (time.strftime("%d/%m/%Y", time.localtime(quando)), texto),
+                             anchor="w", fill="#c9d6e3", font=fonte)
+        tela.create_text(L - 12, A - 12, text="%s %s" % (tr("Aquário ASCII"), VERSAO), anchor="se",
+                         fill="#4f6b88", font=(self.familia, 9))
+        rodape = tk.Frame(caixa, bg=PAINEL)
+        rodape.pack(anchor="e", pady=(10, 0))
+
+        def fechar(e=None):
+            j.destroy()
+
+        def salvar(e=None):
+            try:
+                j.update()
+                x, y = tela.winfo_rootx(), tela.winfo_rooty()
+                destino = pasta_imagens() / (time.strftime("aquario %Y-%m-%d %H-%M-%S") + " " + tr("cartao") + " "
+                                             + "".join(ch for ch in p.nome if ch.isalnum() or ch in " -_") + ".png")
+                destino.write_bytes(fazer_png(L, A, capturar_tela(x, y, L, A)))
+                aq.contas["cartoes"] += 1
+                aq.avisar(tr("Cartão salvo em Imagens"))
+                fechar()
+                self.mostrar_arquivo(destino)
+            except (OSError, ValueError):
+                anotar_erro()
+                aq.avisar(tr("Não consegui salvar o cartão"))
+
+        def copiar(e=None):
+            self.raiz.clipboard_clear()
+            self.raiz.clipboard_append(codigo_peixe(p))
+            aq.avisar(tr("Código de %s copiado") % p.nome)
+        botoes = [(tr("Copiar código"), copiar, "#25435e"), ("x", fechar, "#25435e")]
+        if WINDOWS:
+            botoes.insert(0, (tr("Salvar imagem"), salvar, "#1f5a82"))
+        for texto, acao, fundo in botoes:
+            b = tk.Label(rodape, text=" %s " % texto, font=fonte_b, bg=fundo, fg="#ffffff", cursor="hand2", pady=3)
+            b.pack(side="left", padx=(6, 0))
+            b.bind("<Button-1>", acao)
+        j.bind("<Escape>", fechar)
+        j.update_idletasks()
+        w, h = j.winfo_reqwidth(), j.winfo_reqheight()
+        x, y = getattr(self, "menu_xy", (self.raiz.winfo_rootx() + 40, self.raiz.winfo_rooty() + 20))
+        x = max(0, min(x, j.winfo_screenwidth() - w - 2))
+        y = max(0, min(y - h // 2, j.winfo_screenheight() - h - 2))
+        j.geometry("+%d+%d" % (x, y))
+        j.focus_force()
+        self.janela_cartao = j
         return j
 
     def sobre(self):
@@ -6559,6 +6781,19 @@ EN.update({
     "Peixe-voador": "Flying fish", "salta e plana fora da água": "jumps and glides out of the water",
     "Peixe-anjo": "Angelfish", "desliza perto das algas": "glides near the plants",
     "Navio naufragado": "Shipwreck", "Espelho": "Mirror",
+    "dar uma volta": "do a loop", "saltar": "jump", "desenhe um círculo com o mouse perto dele": "draw a circle with the mouse near it",
+    "clique duas vezes nele": "double-click it", "Adestrador": "Trainer", "um peixe aprendeu um truque": "a fish learned a trick",
+    "Cartão de visita": "Calling card", "salvou o cartão de um peixe": "saved a fish card",
+    "chegou da loja": "came from the shop", "nasceu no aquário": "was born in the aquarium", "chegou de presente": "arrived as a gift",
+    "chegou ao aquário": "arrived at the aquarium", "teve um filhote: %s": "had a baby: %s", "ficou amigo de %s": "became friends with %s",
+    "virou %s": "became %s", "fez %s": "turned %s", "venceu uma corrida": "won a race",
+    "%s aprendeu a %s!": "%s learned to %s!", "aprendeu a %s": "learned to %s",
+    "Truque, %s: %s": "Trick, %s: %s", "aprendido": "learned", "precisa ser manso": "needs to be tame",
+    "Cartão de %s...": "%s's card...", ", lendário": ", legendary", "Idade": "Age", "%d dias, desde %s": "%d days, since %s",
+    "Comida Preferida": "Favorite Food", "Truques": "Tricks", "Momentos Marcantes": "Special Moments",
+    "camarão": "shrimp", "flocos": "flakes", "cartao": "card", "Cartão salvo em Imagens": "Card saved in Pictures",
+    "Não consegui salvar o cartão": "Couldn't save the card", "Código de %s copiado": "%s's code copied",
+    "Copiar código": "Copy code", "Salvar imagem": "Save image",
     "Claro, para papel de parede claro": "Light, for light wallpapers", "Caçador de ovos": "Egg hunter",
     "achou todos os ovinhos de Páscoa": "found all the Easter eggs", "Parabéns!": "Happy birthday!",
     "um peixe fez aniversário": "a fish had a birthday", "1 mês": "1 month", "%d meses": "%d months",

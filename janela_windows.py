@@ -239,6 +239,22 @@ def album():
     return len(fotos)
 
 
+def cartao():
+    """O cartao do peixe abre com nome, momentos e o desenho."""
+    p = j.aq.peixes[0]
+    j.aq.lembrar(p, "teste: momento marcante")
+    jan = j.cartao(p)
+    jan.lift()
+    for _ in range(5):
+        jan.update()
+        time.sleep(.1)
+    x, y, larg, alt = jan.winfo_rootx(), jan.winfo_rooty(), jan.winfo_width(), jan.winfo_height()
+    (SAIDA / "cartao.png").write_bytes(aq.fazer_png(larg, alt, aq.capturar_tela(x, y, larg, alt)))
+    jan.event_generate("<Escape>")
+    j.raiz.update()
+    return p.nome
+
+
 def terminar():
     quadros = list(Path(aq.pasta_imagens()).glob("*.gif"))
     resultado["gif_salvo"] = [q.stat().st_size for q in quadros]
@@ -255,7 +271,7 @@ def terminar():
     (SAIDA / "resultado.json").write_text(json.dumps(resultado, indent=2, ensure_ascii=False), "utf-8")
     j.sair()
     import base64                             # as imagens vao no registro, em base64
-    for nome in ("janela", "menu", "compra", "sobre", "album"):
+    for nome in ("janela", "menu", "compra", "sobre", "album", "cartao"):
         foto = SAIDA / (nome + ".png")
         if foto.exists():
             print("FOTO-%s-INICIO" % nome + base64.b64encode(foto.read_bytes()).decode() + "FOTO-FIM")
@@ -269,6 +285,7 @@ j.raiz.after(8700, lambda: medir("painel", painel))
 j.raiz.after(8850, lambda: medir("compra", compra))
 j.raiz.after(8950, lambda: medir("sobre", sobre))
 j.raiz.after(9700, lambda: medir("album", album))
+j.raiz.after(11500, lambda: medir("cartao", cartao))
 j.raiz.after(14000, terminar)
 j.raiz.mainloop()
 print(json.dumps(resultado, indent=2, ensure_ascii=False))
