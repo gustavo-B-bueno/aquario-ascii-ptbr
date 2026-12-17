@@ -212,6 +212,14 @@ Peixes dormindo e a água-viva ignoram o mouse, e à noite ninguém reage a ele.
 
 - **Temas:** Recife (grátis), Abismo, Fósforo verde e Natal.
 - **Enfeites:** coral, âncora, baú do tesouro, castelo, navio naufragado (os peixes espiam pelas janelinhas; casa da moreia), espelho (os peixes param para ver o reflexo; o betta briga com ele), pedra de bolhas (solta uma coluna de bolhas; os brincalhões entram na corrente, sobem e repetem) e farol submarino (acende ao anoitecer e varre a água com um facho de luz que os peixes acordados seguem).
+- **Túnel de pedra:** os peixes entram por um lado e saem pelo outro (lá dentro só o olho aparece). Os tímidos se escondem nele, ou atrás de uma planta, quando o mouse é sacudido.
+- **Ostra com pérola:** abre e fecha devagar. Às vezes aparece uma pérola: clique nela para guardar na Coleção (vale $20). Os curiosos rondam a ostra aberta.
+- **Fonte termal:** solta bolhas quentes. Nas noites frias (abaixo de 16 °C na cidade escolhida; sem cidade, de junho a agosto), os peixes se juntam e dormem em volta dela.
+- **Sino submerso:** toca e solta um anel de bolhas no fim de cada sessão de foco; às vezes um peixe esbarra nele.
+- **Ruínas de Atlântida ($120):** cabeça de pedra com colunas. Os peixes descansam e dormem em cima, e à noite os olhos brilham fraquinho.
+- **Comedouro:** fica na superfície, à esquerda. A comida automática (e a do menu) cai dele, e é ali que os peixes esperam nos horários de comida.
+- **Pequenos moradores:** caracol (sobe e desce pelo vidro e atravessa o fundo) e camarãozinho (anda aos pulinhos pelo fundo). Cada um limpa a água devagar, também com o aquário fechado, e às vezes um peixe vai espiar.
+- **Plantas:** a semente ($15) sai da Loja na ponta do mouse; clique no fundo para plantar. A planta cresce ao longo de 4 dias e floresce. Os peixes dormem perto dela e os tímidos se escondem atrás. Até 6 plantas; dá para arrancar a mais nova em Aquário → Enfeites e brinquedos.
 - **Roda d'água:** fica sobre a coluna da pedra de bolhas e gira com a corrente; quem sobe na corrente empurra e ela gira mais rápido. Só dá para comprar depois da pedra.
 - **Pista de corrida:** duas boias nas pontas. De vez em quando os peixes mais rápidos apostam corrida sozinhos, e o vencedor ganha uma coroinha ♛. No menu **Corrida** dá para apostar $10 num peixe (se ele ganhar, a aposta dobra) ou só assistir. Se a corrida for cancelada, a aposta volta.
 - **Plâncton que brilha:** em algumas noites (mais vezes com o farol), pontinhos azuis aparecem por alguns minutos e os peixes acordados caçam. O facho do farol atrai o plâncton. Depois de comprados, você posiciona com o mouse.
