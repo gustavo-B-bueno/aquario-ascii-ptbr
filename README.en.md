@@ -70,7 +70,7 @@ The full guide, with every feature explained, is in **[docs/FEATURES.md](docs/FE
 
 **Visitors**
 
-- 18 visitors, such as a shark, a whale, a turtle, a diver and a message in a bottle
+- 19 visitors, such as a migrating school, a shark, a whale, a turtle, a diver and a message in a bottle
 - Some are rare, and others only show up at night, in October or in December
 
 **Care and progress**

@@ -68,7 +68,7 @@ O guia completo, com cada função explicada, está em **[docs/FUNCOES.md](docs/
 
 **Visitantes**
 
-- 18 visitantes, como tubarão, baleia, tartaruga, mergulhador e garrafa com mensagem
+- 19 visitantes, como cardume migrando, tubarão, baleia, tartaruga, mergulhador e garrafa com mensagem
 - Alguns são raros, e outros só aparecem à noite, em outubro ou em dezembro
 
 **Cuidados e progresso**
