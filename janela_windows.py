@@ -175,6 +175,27 @@ def painel():
     return vistas, antes, j.pui.px
 
 
+def compra():
+    """A janelinha de escolher o peixe: abre, mostra a previa e compra."""
+    j.aq.moedas = 500
+    antes = len(j.aq.peixes)
+    jan = j.escolher_peixe("comum")
+    jan.update()
+    pilha, botao = [jan], None
+    while pilha:
+        w = pilha.pop()
+        pilha += w.winfo_children()
+        if w.winfo_class() == "Label" and "$" in str(w.cget("text")):
+            botao = w
+    x, y, larg, alt = jan.winfo_rootx(), jan.winfo_rooty(), jan.winfo_width(), jan.winfo_height()
+    (SAIDA / "compra.png").write_bytes(aq.fazer_png(larg, alt, aq.capturar_tela(x, y, larg, alt)))
+    botao.event_generate("<Button-1>")
+    j.raiz.update()
+    if len(j.aq.peixes) != antes + 1:
+        falhas.append("a janelinha nao comprou o peixe")
+    return antes, len(j.aq.peixes)
+
+
 def terminar():
     quadros = list(Path(aq.pasta_imagens()).glob("*.gif"))
     resultado["gif_salvo"] = [q.stat().st_size for q in quadros]
@@ -191,7 +212,7 @@ def terminar():
     (SAIDA / "resultado.json").write_text(json.dumps(resultado, indent=2, ensure_ascii=False), "utf-8")
     j.sair()
     import base64                             # as imagens vao no registro, em base64
-    for nome in ("janela", "menu"):
+    for nome in ("janela", "menu", "compra"):
         foto = SAIDA / (nome + ".png")
         if foto.exists():
             print("FOTO-%s-INICIO" % nome + base64.b64encode(foto.read_bytes()).decode() + "FOTO-FIM")
@@ -202,6 +223,7 @@ j.raiz.after(7000, lambda: medir("menu", menu))
 j.raiz.after(7800, lambda: medir("foto_menu", foto_menu))
 j.raiz.after(8400, lambda: medir("letras", letras))
 j.raiz.after(8700, lambda: medir("painel", painel))
+j.raiz.after(8850, lambda: medir("compra", compra))
 j.raiz.after(9000, terminar)
 j.raiz.mainloop()
 print(json.dumps(resultado, indent=2, ensure_ascii=False))
