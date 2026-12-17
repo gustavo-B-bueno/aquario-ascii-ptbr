@@ -33,6 +33,23 @@ Desenhos virados para a direita; o comprimento cresce com a idade.
 - [ ] **Peixe-voador.** `>-=°>`, com asas `\ /` que abrem no salto. De vez em quando salta para fora da água, plana alguns caracteres e cai com um respingo. Antes do salto, o nível da água baixa um pouco, como nos eventos, para o salto caber na janela, e depois volta.
 - [ ] **Peixe-anjo.** Alto e triangular (`<(  °>`, com `/|` em cima e `\|` embaixo). Desliza devagar e gosta de ficar perto das algas.
 
+## Estruturas
+
+Enfeites novos, cada um com um jeito próprio de os peixes usarem.
+
+- [ ] **Pedra porosa de bolhas.** Solta uma coluna de bolhas; os brincalhões entram na corrente, são levados para cima e repetem.
+- [ ] **Túnel de pedra.** Os peixes entram por um lado e saem pelo outro; os tímidos se escondem dentro quando o mouse é sacudido; às vezes dois brincam de esconde-esconde.
+- [ ] **Navio naufragado.** Grande e meio torto, com janelinhas por onde os peixes espiam. Casa ideal da moreia.
+- [ ] **Ostra com pérola.** Abre e fecha devagar; às vezes aparece uma pérola, que vai para a Coleção. Os curiosos rondam quando ela está aberta.
+- [ ] **Espelho.** Os peixes param para ver o reflexo, desenhado invertido; o betta briga com ele.
+- [ ] **Fonte termal.** Solta bolhas quentes; nas noites frias da cidade escolhida, os peixes se juntam em volta.
+- [ ] **Farol submarino.** À noite acende e projeta um cone de luz que atrai os peixes acordados (e o plâncton, quando existir).
+- [ ] **Sino submerso.** Balança e solta um anel de bolhas no fim de cada sessão de foco; às vezes um peixe esbarra nele.
+- [ ] **Comedouro.** De onde cai a comida automática; os peixes aprendem a esperar ali nos horários.
+- [ ] **Roda d'água.** Fica sobre a pedra de bolhas e gira com a corrente; os brincalhões empurram para girar mais rápido.
+- [ ] **Ruínas de Atlântida.** Cabeça de pedra com colunas; os peixes descansam em cima e à noite os olhos brilham fraquinho. Rara e cara.
+- [ ] **Pista de corrida.** Duas boias nas pontas; os mais rápidos apostam corrida e o vencedor ganha uma coroinha ♛ por alguns segundos.
+
 ## Fora por agora
 
 Ideias discutidas e deixadas de lado, para não serem esquecidas:
