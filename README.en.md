@@ -158,4 +158,16 @@ The code and its comments are in Portuguese; the user interface is available in 
 
 ## License
 
-[MIT](LICENSE)
+© 2026 Gustavo B. Bueno. [PolyForm Noncommercial 1.0.0](LICENSE):
+
+- **Free** for personal, educational and nonprofit use, including copying and changing it.
+- **Commercial use** (selling it, or putting it in a paid product or service) only with the author's permission: open an issue in this repository.
+- If you copy or change it, keep the copyright notice and the `Required Notice` line at the top of `aquario.pyw` and of `LICENSE`.
+
+Versions published up to 1.16.0 remain under the MIT license they were distributed with.
+
+### Official version and copies
+
+- The official version is the one in this repository. Each release lists the SHA-256 of its files, so you can check that your download is the original.
+- The program shows the author and license in Settings > Updates > About ASCII Aquarium.
+- Found a copy without credit, or sold without permission? Please report it in an issue. Copies on GitHub can be reported through [GitHub's DMCA policy](https://docs.github.com/en/site-policy/content-removal-policies/dmca-takedown-policy).

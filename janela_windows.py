@@ -196,6 +196,25 @@ def compra():
     return antes, len(j.aq.peixes)
 
 
+def sobre():
+    """A janela Sobre: autor e licenca aparecem; Esc fecha."""
+    jan = j.sobre()
+    jan.update()
+    textos, pilha = [], [jan]
+    while pilha:
+        w = pilha.pop()
+        pilha += w.winfo_children()
+        if w.winfo_class() == "Label":
+            textos.append(str(w.cget("text")))
+    x, y, larg, alt = jan.winfo_rootx(), jan.winfo_rooty(), jan.winfo_width(), jan.winfo_height()
+    (SAIDA / "sobre.png").write_bytes(aq.fazer_png(larg, alt, aq.capturar_tela(x, y, larg, alt)))
+    if not any(aq.AUTOR in t for t in textos) or not any("PolyForm" in t for t in textos):
+        falhas.append("sobre sem autor ou licenca")
+    jan.event_generate("<Escape>")
+    j.raiz.update()
+    return len(textos)
+
+
 def terminar():
     quadros = list(Path(aq.pasta_imagens()).glob("*.gif"))
     resultado["gif_salvo"] = [q.stat().st_size for q in quadros]
@@ -212,7 +231,7 @@ def terminar():
     (SAIDA / "resultado.json").write_text(json.dumps(resultado, indent=2, ensure_ascii=False), "utf-8")
     j.sair()
     import base64                             # as imagens vao no registro, em base64
-    for nome in ("janela", "menu", "compra"):
+    for nome in ("janela", "menu", "compra", "sobre"):
         foto = SAIDA / (nome + ".png")
         if foto.exists():
             print("FOTO-%s-INICIO" % nome + base64.b64encode(foto.read_bytes()).decode() + "FOTO-FIM")
@@ -224,7 +243,8 @@ j.raiz.after(7800, lambda: medir("foto_menu", foto_menu))
 j.raiz.after(8400, lambda: medir("letras", letras))
 j.raiz.after(8700, lambda: medir("painel", painel))
 j.raiz.after(8850, lambda: medir("compra", compra))
-j.raiz.after(9000, terminar)
+j.raiz.after(8950, lambda: medir("sobre", sobre))
+j.raiz.after(9100, terminar)
 j.raiz.mainloop()
 print(json.dumps(resultado, indent=2, ensure_ascii=False))
 sys.exit(1 if falhas else 0)
