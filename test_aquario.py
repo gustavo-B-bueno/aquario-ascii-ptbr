@@ -334,6 +334,45 @@ class Vida(Base):
         self.assertIsNone(a.corrida)
         self.assertEqual(a.moedas, 100)
 
+    def test_tunel_ostra_sino_comedouro_moradores_plantas(self):
+        a = self.a
+        a.ocioso, a.moedas = 0, 1000
+        a.peixes = [aq.Peixe({"especie": "comum", "xp": 300, "saciedade": 99, "humor": 80, "jeito": "timido"})]
+        p = a.peixes[0]
+        for k in ("tunel", "ostra", "sino"):
+            self.assertTrue(a.comprar_enfeite(k))
+        a.enfeites["tunel"]["x"], a.enfeites["ostra"]["x"], a.enfeites["sino"]["x"] = .2, .6, .9
+        p.tunel = [1, 0, a.t + 60]
+        p.x = a.x_enfeite("tunel") - 15
+        dentro = False
+        for _ in range(30 * 30):
+            a.passo(1 / 30)
+            dentro = dentro or a.no_tunel(p)
+        self.assertTrue(dentro)
+        self.assertGreaterEqual(a.contas["tuneis"], 1)
+        a.t += 45 - a.t % 45 + 34                 # ostra aberta, com perola
+        a.perola = True
+        self.assertTrue(a.ostra_aberta())
+        self.assertTrue(a.pegar_perola(a.x_enfeite("ostra"), aq.CHAO - 1.2))
+        self.assertEqual(a.tesouros["perola"], 1)
+        a.badalar()
+        self.assertEqual(a.contas["badaladas"], 1)
+        self.assertTrue(a.comprar_brinquedo("comedouro"))
+        a.comida = []
+        a.alimentar(manual=False)
+        self.assertTrue(all(abs(c["x"] - a.x_comedouro()) <= 2.6 for c in a.comida))
+        self.assertTrue(a.comprar_brinquedo("caracol"))
+        a.sujeira = 10
+        a._estruturas_por_segundo()
+        self.assertLess(a.sujeira, 10)
+        self.assertTrue(a.comprar_semente())
+        self.assertTrue(a.plantar(20))
+        a.plantas[0]["plantou"] -= 5 * 86400
+        self.assertEqual(a.crescimento(a.plantas[0]), 1)
+        a.salvar()
+        b = aq.Aquario()
+        self.assertEqual(len(b.plantas), 1)
+
     def test_especies_novas(self):
         a = self.a
         a.ocioso = 0

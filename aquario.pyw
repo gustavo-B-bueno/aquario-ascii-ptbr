@@ -25,7 +25,7 @@ import zlib
 from functools import lru_cache
 from pathlib import Path
 
-VERSAO = "1.15.0"                  # suba a cada envio ao GitHub: e o que o atualizador compara
+VERSAO = "1.16.0"                  # suba a cada envio ao GitHub: e o que o atualizador compara
 REPOSITORIO = "gustavo-B-bueno/aquario-ascii-ptbr"
 
 # ----------------------------------------------------------------- idioma
@@ -141,7 +141,10 @@ TIPOS_ALGA = {"fita": "Fitas", "arbusto": "Arbustos", "folha": "Folhas"}
 JEITOS = {"curioso": "curioso", "timido": "tímido", "guloso": "guloso",
           "brincalhao": "brincalhão", "preguicoso": "preguiçoso"}
 BRINQUEDOS = {"bola": ("Bolinha", 15), "anel": ("Anel de mergulho", 25),
-              "roda": ("Roda d'água", 30), "pista": ("Pista de corrida", 40)}
+              "roda": ("Roda d'água", 30), "pista": ("Pista de corrida", 40),
+              "comedouro": ("Comedouro", 25), "caracol": ("Caracol", 20), "camaraozinho": ("Camarãozinho", 25)}
+MORADORES = ("caracol", "camaraozinho")  # limpam o aquario devagar, sozinhos
+PRECO_SEMENTE, MAX_PLANTAS = 15, 6
 APOSTA = 10                              # quanto custa apostar num peixe da corrida (ganha o dobro)
 PRECO_CAMARAO = 5
 # nome no menu e se ja vem ligada
@@ -257,12 +260,40 @@ ENFEITES = {
     "pedra": ("Pedra de bolhas", 30, .1, [
         r"  _.-._  ",
         r" (_o_o_) "]),
+    "tunel": ("Túnel de pedra", 35, .08, [
+        r"    _.-----._    ",
+        r"  .'         '.  ",
+        r" /             \ ",
+        r"|               |"]),
+    "ostra": ("Ostra com pérola", 35, .9, [
+        r"         ",
+        r"  ,___,  ",
+        r" (_____) "]),
+    "fonte": ("Fonte termal", 40, .05, [
+        r"  _/^\_  ",
+        r" /_____\ "]),
+    "sino": ("Sino submerso", 30, .12, [
+        r" _______ ",
+        r" |  |  | ",
+        r" | /^\ | ",
+        r" |/___\| ",
+        r" |     | "]),
+    "ruinas": ("Ruínas de Atlântida", 120, .45, [
+        r" _      .---.      _ ",
+        r"| |    / o o \    | |",
+        r"| |    \  ^  /    | |",
+        r"| |     |===|     | |",
+        r"|_|   __|___|__   |_|"]),
     "farol": ("Farol submarino", 40, .02, [
         r"   _   ",
         r"  /o\  ",
         r"  |=|  ",
         r"  |#|  ",
         r" _|=|_ "])}
+OSTRA_ABERTA = [
+    r" .-----. ",
+    r"  \   /  ",
+    r" (_____) "]
 BAU_ABERTO = [
     r" .------. ",
     r" \ $*$* / ",
@@ -368,7 +399,7 @@ BONUS_MISSOES, TETO_GORJETA = 10, 20
 
 # tesouros que podem aparecer ao limpar: nome, moedas, desenho
 TESOUROS = {"moeda_antiga": ("Moeda antiga", 15, "¤"), "concha": ("Concha rara", 10, "@"),
-            "dente": ("Dente de tubarão", 12, "v")}
+            "dente": ("Dente de tubarão", 12, "v"), "perola": ("Pérola", 20, "o")}   # a perola so vem da ostra
 CHANCE_TESOURO = .15
 
 # nome, matiz, velocidade, onde nada, linhas acima da agua, quadros (virados para a direita)
@@ -514,7 +545,7 @@ RECADOS = ["beba água!", "alongue as costas", "hoje vai dar certo", "salve seu 
            "um abraço do mar", "faça um backup", "olhe para longe um pouco"]
 
 CONTAS = ("flocos", "carinhos", "focos", "limpezas", "podas", "filhotes", "lendarios", "garrafas", "aneis", "camaroes", "pegas", "presentes", "fotos",
-          "planctons", "corridas", "apostas", "correntes")
+          "planctons", "corridas", "apostas", "correntes", "tuneis", "badaladas")
 # nome, descricao, secreta, teste
 CONQUISTAS = {
     "museu": ("Museu vivo", "tiktaalik, náutilo e celacanto juntos", False,
@@ -524,6 +555,10 @@ CONQUISTAS = {
                  lambda a: a.contas["correntes"] >= 10),
     "torcida": ("Na torcida", "assistiu a uma corrida", False, lambda a: a.contas["corridas"] >= 1),
     "aposta": ("Pé quente", "ganhou uma aposta na corrida", False, lambda a: a.contas["apostas"] >= 1),
+    "perola": ("Pérola rara", "pegou uma pérola da ostra", False, lambda a: a.tesouros.get("perola", 0) >= 1),
+    "flor": ("Mão verde", "uma planta cresceu até florir", False,
+             lambda a: any(a.crescimento(pl) >= 1 for pl in a.plantas)),
+    "tunel": ("Passagem secreta", "20 passagens pelo túnel", False, lambda a: a.contas["tuneis"] >= 20),
     "refeicao": ("Primeira refeição", "um peixe comeu", False, lambda a: a.contas["flocos"] >= 1),
     "banquete": ("Banquete", "200 flocos comidos", False, lambda a: a.contas["flocos"] >= 200),
     "carinho": ("Amigo dos peixes", "50 carinhos", False, lambda a: a.contas["carinhos"] >= 50),
@@ -616,6 +651,7 @@ class Peixe:
         self.voo, self.em_casa = None, False
         # estruturas: subindo na corrente de bolhas [etapa, prazo], seguindo o facho do farol, coroa da corrida
         self.corrente, self.farol, self.coroa = None, 0.0, 0.0
+        self.tunel, self.descansa = None, 0.0     # atravessando o tunel [lado, etapa, prazo]; nas ruinas
         self.tam = self.tamanho_alvo()
 
     def dados(self):
@@ -1330,6 +1366,9 @@ class Aquario:
         self.plancton, self.plancton_fim = [], 0.0        # [x, y, fase] de cada pontinho brilhante
         self.corrida = None                   # corrida na pista em andamento
         self.roda_ang, self.roda_vel, self.prox_coluna, self.aceso = 0.0, 1.2, 0.0, False
+        self.perola, self.badalo, self.prox_vapor, self.frio = False, 0.0, 0.0, False
+        # caracol: posicao no caminho pelo vidro e pelo fundo; camarao: x, alvo, pulo
+        self.caracol_u, self.camarao = random.uniform(0, 50), [LARGURA * .6, LARGURA * .6, 0.0]
         # o mouse: velocidade, ha quanto tempo esta parado e sustos por sacudir
         self.cursor_ant, self.cursor_vel, self.parado = None, 0.0, 0.0
         self.rastro, self.espanto = [], 0.0
@@ -1432,6 +1471,10 @@ class Aquario:
         self.mato = _numero(e.get("mato"), 0, 0, 100)
         self.coruja = e.get("coruja") is True
         self.plancton_dia = int(_numero(e.get("plancton_dia"), 0, 0, 1e7))
+        pl = e.get("plantas") if isinstance(e.get("plantas"), list) else []
+        self.plantas = [{"x": _numero(q.get("x"), .5, 0, 1), "plantou": _numero(q.get("plantou"), time.time(), 0, 1e11),
+                         "sorteio": int(_numero(q.get("sorteio"), 0, 0, 999))}
+                        for q in pl if isinstance(q, dict)][:MAX_PLANTAS]
         rf = e.get("refeicoes")               # [hora do dia em minutos, posicao 0-1, dia] das ultimas
         self.refeicoes = ([x for x in rf if isinstance(x, list) and len(x) == 3
                            and all(isinstance(v, (int, float)) for v in x)][-40:] if isinstance(rf, list) else [])
@@ -1470,13 +1513,14 @@ class Aquario:
                        "enfeites": self.enfeites, "brinquedos": self.brinquedos, "historico": self.historico, "sujeira": self.sujeira, "mato": self.mato,
                        "coruja": self.coruja, "ultimo_ovo": self.ultimo_ovo, "ovo": self.ovo,
                        "refeicoes": self.refeicoes, "diario": self.diario, "tesouros": self.tesouros,
-                       "plancton_dia": self.plancton_dia}})
+                       "plancton_dia": self.plancton_dia, "plantas": self.plantas}})
 
     def passar_tempo(self):
         agora = time.time()
         horas = max(0.0, agora - self.relogio_real) / 3600
         self.relogio_real = agora
-        ajuda = max(.3, 1 - .35 * sum(p.especie == "cascudo" for p in self.peixes))
+        ajuda = max(.25, 1 - .35 * sum(p.especie == "cascudo" for p in self.peixes)
+                    - .15 * sum(self.tem(k) for k in MORADORES))
         self.sujeira = min(100, self.sujeira + ajuda * horas / 24 / DIAS_ATE_SUJAR * 100)
         self.mato = min(100, self.mato + horas / 24 / DIAS_ATE_CRESCER_ALGA * 100)
         for p in self.peixes:
@@ -1487,6 +1531,8 @@ class Aquario:
 
     # -- acoes de cuidado
     def alimentar(self, x=None, n=5, manual=True):
+        if x is None and self.tem("comedouro"):
+            x = self.x_comedouro()            # a comida sem lugar marcado cai do comedouro
         x = LARGURA * random.uniform(.2, .8) if x is None else x
         if manual and time.localtime().tm_hour < 4:
             self.coruja = True
@@ -1548,6 +1594,9 @@ class Aquario:
     def escolher_cama(self, p):
         lugares = [a[0] for a in self.alguns_algas()]
         lugares += [self.x_enfeite(k) for k, e in self.enfeites.items() if e.get("visivel") and k in ENFEITES]
+        lugares += [self.x_planta(pl) for pl in self.plantas] * 2     # as plantas sao o lugar preferido
+        if self.frio and self.visivel("fonte"):
+            lugares = [self.x_enfeite("fonte")]                     # noite fria: todos perto da fonte
         meio = p.meio(self.terminal)
         x = random.choice(lugares) + random.uniform(-2, 2) if lugares else random.uniform(meio, LARGURA - meio)
         p.cama = limitar(x, meio + .5, max(meio + 1, LARGURA - meio - .5))
@@ -1793,6 +1842,160 @@ class Aquario:
             self.avisar(tr("%s venceu a corrida") % p.nome)
         self.salvar()
 
+    # -- tunel, ostra, fonte termal, sino, comedouro, ruinas, moradores e plantas
+    def x_comedouro(self):
+        return LARGURA * .12
+
+    def ostra_aberta(self):
+        return self.visivel("ostra") and self.t % 45 > 33
+
+    def no_tunel(self, p):
+        return (self.visivel("tunel") and abs(p.x - self.x_enfeite("tunel")) < 6.5
+                and p.y > CHAO - 2.4 and not p.preso)
+
+    def atravessar_tunel(self, p, meio):
+        """Entra por um lado do tunel, rente ao chao, e sai pelo outro."""
+        lado, etapa, _ = p.tunel
+        xt, y = self.x_enfeite("tunel"), CHAO - .4 - p.alto(self.terminal)
+        a, b = meio + .5, max(meio + 1, LARGURA - meio - .5)       # ate onde o peixe consegue ir
+        entrada, saida = limitar(xt - lado * (9 + meio), a, b), limitar(xt + lado * (10 + meio), a, b)
+        if abs(entrada - xt) < 7.5 or abs(saida - xt) < 7.5:      # encostado no vidro: nao da para passar
+            p.tunel = None
+            return (p.x, p.y - 1), 2.0
+        if etapa == 0:
+            if abs(p.x - entrada) < 2 and abs(p.y - y) < 1:
+                p.tunel[1] = 1
+            return (entrada, y), 5.0
+        if (p.x - saida) * lado > -1.5:
+            p.tunel = None
+            self.contas["tuneis"] += 1
+            p.humor = min(100, p.humor + 1)
+            return (p.x + lado * 3, y - 1), 4.0
+        return (saida, y), 6.0
+
+    def esconderijo(self, p):
+        """Onde o timido se esconde do mouse sacudido: dentro do tunel ou atras de uma planta."""
+        lugares = [(pl, CHAO - 1.5) for pl in map(self.x_planta, self.plantas)]
+        if self.visivel("tunel") and p.alto(self.terminal) < 1:
+            lugares.append((self.x_enfeite("tunel"), CHAO - .4 - p.alto(self.terminal)))
+        return min(lugares, key=lambda l: abs(l[0] - p.x), default=None)
+
+    def topo_ruinas(self, p):
+        """Lugar de descanso em cima da cabeca de pedra."""
+        return self.x_enfeite("ruinas") + math.sin(p.matiz * 20) * 1.5, CHAO - 4.9 - p.alto(self.terminal)
+
+    def badalar(self, forte=True):
+        """O sino balanca: anel de bolhas (fim do foco) ou so um toque (peixe esbarrou)."""
+        if not self.visivel("sino"):
+            return
+        x = self.x_enfeite("sino")
+        self.badalo = self.t + (3.0 if forte else 1.2)
+        self.contas["badaladas"] += 1
+        if forte:
+            self.ondas.append([x, CHAO - 3.5, 0.0])
+        for k in range(6 if forte else 2):
+            self.bolhas.append([x + random.uniform(-2, 2), CHAO - 4.5, random.random() * 6, .3])
+
+    def pegar_perola(self, x, y):
+        if not (self.perola and self.ostra_aberta()):
+            return False
+        xo = self.x_enfeite("ostra")
+        if abs(x - xo) > 2.2 or abs(y - (CHAO - 1.2)) > 1.6:
+            return False
+        self.perola = False
+        nome, valor, _ = TESOUROS["perola"]
+        self.tesouros["perola"] = self.tesouros.get("perola", 0) + 1
+        self.moedas += valor
+        for _ in range(6):
+            self.efeito(xo, CHAO - 1.2, random.choice("*+·"), .55, random.uniform(-3, 3), random.uniform(-3, 0), .9)
+        self.avisar(tr("Achou: %s! +%d moedas") % (tr(nome), valor))
+        self.salvar()
+        return True
+
+    def x_planta(self, pl):
+        return 1.5 + pl["x"] * max(1, LARGURA - 3)
+
+    @staticmethod
+    def crescimento(pl):
+        """0 (semente) a 1 (adulta, com flor), ao longo de 4 dias."""
+        return limitar((time.time() - pl["plantou"]) / 86400 / 4, 0, 1)
+
+    def plantar(self, x):
+        if len(self.plantas) >= MAX_PLANTAS:
+            return False
+        self.plantas.append({"x": round(limitar((x - 1.5) / max(1, LARGURA - 3), 0, 1), 3),
+                             "plantou": time.time(), "sorteio": random.randrange(1000)})
+        for _ in range(4):
+            self.efeito(x, CHAO - .6, random.choice(".,'"), .1, random.uniform(-1.5, 1.5), -1.2, .7)
+        self.salvar()
+        return True
+
+    def comprar_semente(self):
+        return len(self.plantas) < MAX_PLANTAS and self.gastar(PRECO_SEMENTE)
+
+    def arrancar_planta(self):
+        if self.plantas:
+            self.plantas.pop()
+            self.salvar()
+
+    def caminho_caracol(self):
+        """O caracol sobe e desce pelo vidro dos lados e atravessa o fundo, ida e volta."""
+        alto, baixo = CHAO * .45, CHAO - .45
+        parede, chao = baixo - alto, LARGURA - 1.6
+        total = 2 * parede + chao
+        u = self.caracol_u % (2 * total)
+        ida = u < total
+        u = u if ida else 2 * total - u
+        if u < parede:
+            return .8, alto + u, "parede", ida
+        if u < parede + chao:
+            return .8 + u - parede, baixo, "chao", ida
+        return LARGURA - .8, baixo - (u - parede - chao), "parede", ida
+
+    def _moradores(self, dt):
+        if self.tem("caracol"):
+            self.caracol_u += .3 * dt
+        if self.tem("camaraozinho"):
+            c = self.camarao
+            c[2] = max(0.0, c[2] - dt)
+            if abs(c[1] - c[0]) < .5:
+                if c[2] <= 0:                 # para um pouco, depois escolhe outro lugar
+                    c[1], c[2] = limitar(c[0] + random.uniform(-15, 15), 2, LARGURA - 2), random.uniform(2, 6)
+            elif c[2] <= 0:
+                c[0] += limitar(c[1] - c[0], -4 * dt, 4 * dt)
+
+    def lugar_morador(self, k):
+        if k == "caracol":
+            x, y, _, _ = self.caminho_caracol()
+            return x, y
+        c = self.camarao
+        return c[0], CHAO - .45
+
+    def _estruturas_por_segundo(self):
+        """Fonte termal, sino esbarrado, perola e moradores: decisoes de cada segundo."""
+        noite = self.noite or self.luz() < .8
+        clima = self.clima.atual() if self.config["cidade"] else None
+        self.frio = noite and (clima[0] < 16 if clima else time.localtime().tm_mon in (6, 7, 8))
+        if self.visivel("ostra"):
+            fase = self.t % 45
+            if 33 < fase < 34.2 and not self.perola and random.random() < .12:
+                self.perola = True
+            elif fase < 33:
+                self.perola = False
+        if self.visivel("sino") and self.t > self.badalo and random.random() < .04:
+            x = self.x_enfeite("sino")
+            if any(abs(q.x - x) < 3 and q.y > CHAO - 5 and not q.dormindo for q in self.peixes):
+                self.badalar(forte=False)
+        visiveis = [k for k in MORADORES if self.tem(k)]
+        for k in visiveis:                    # limpam devagar: ~1% por hora cada um
+            self.sujeira = max(0.0, self.sujeira - 1 / 3600)
+        if visiveis and random.random() < 1 / 40:     # alguem vai espiar o morador
+            mx, my = self.lugar_morador(random.choice(visiveis))
+            curiosos = [q for q in self.peixes if not q.dormindo and not q.preso and abs(q.x - mx) < 25]
+            if curiosos:
+                q = random.choice(curiosos)
+                q.olhar = [mx, my - 1, 4.0 if q.jeito == "curioso" else 2.0]
+
     def por_id(self, i):
         return next((q for q in self.peixes if q.id == i), None)
 
@@ -1988,6 +2191,8 @@ class Aquario:
         if not c or p.especie == "medusa" or p.dormindo or self.noite:
             return None
         lado = math.copysign(1, p.x - c[0]) or 1
+        if self.t < self.espanto and p.jeito == "timido" and (esc := self.esconderijo(p)):
+            return esc, 10.0                  # o timido corre para o esconderijo
         if self.t < self.espanto:             # sacudiu: todo mundo longe
             return (limitar(c[0] + lado * 25, meio, LARGURA - meio), p.y + random.uniform(-.5, .5)), 9.0
         perto = abs(p.x - c[0]) < 16 and abs(p.y - c[1]) < 6
@@ -2075,7 +2280,7 @@ class Aquario:
             self.avisar(tr("Gorjeta dos peixes felizes: +%d") % n)
 
     def achar_tesouro(self):
-        k = random.choice(list(TESOUROS))
+        k = random.choice([k for k in TESOUROS if k != "perola"])
         nome, valor, desenho = TESOUROS[k]
         self.tesouros[k] = self.tesouros.get(k, 0) + 1
         x = random.uniform(4, LARGURA - 4)
@@ -2128,6 +2333,8 @@ class Aquario:
         agora = h.tm_hour * 60 + h.tm_min
         for m in self.horarios_comida():
             if 0 <= (m - agora) % 1440 <= 10:
+                if self.tem("comedouro"):
+                    return self.x_comedouro()
                 xs = [x for mm, x, _ in self.refeicoes if abs(mm - m) <= 15]
                 return sum(xs) / len(xs) * LARGURA
         return None
@@ -2358,6 +2565,7 @@ class Aquario:
             pausa = 10 if s["min"] >= 50 else 5
             self.sessao = {"tipo": "pausa", "min": pausa, "fim": time.time() + pausa * 60}
             self.contas["focos"] += 1
+            self.badalar()
             self.avisar(tr("Foco concluído! Hora da pausa"))
             self.ganhar(s["min"])
             self.salvar()
@@ -2426,6 +2634,7 @@ class Aquario:
         self.relacoes()
         self.cuidar_do_dia()
         self.aceso = self.visivel("farol") and (self.noite or self.luz() < .8)
+        self._estruturas_por_segundo()
         if (not self.plancton and self.plancton_dia != self.hoje() and not self.noite and self.luz() < .8
                 and random.random() < 1 / 600 and self.plancton_hoje()):
             self.soltar_plancton()            # em algumas noites, ~10 min depois de escurecer
@@ -2552,6 +2761,13 @@ class Aquario:
         self._brincar(dt)
         self._mexer_bola(dt)
         self._correr(dt)
+        self._moradores(dt)
+        if self.visivel("fonte"):             # a fonte termal solta bolhas quentes
+            self.prox_vapor -= dt
+            if self.prox_vapor <= 0:
+                self.prox_vapor = random.uniform(.3, .7)
+                self.efeito(self.x_enfeite("fonte") + random.uniform(-.8, .8), CHAO - 2, random.choice("°o."),
+                            .05, random.uniform(-.3, .3), -random.uniform(1.2, 2), 2.2)
         if self.plancton:
             self._mover_plancton(dt)
         if self.roda():
@@ -2840,6 +3056,8 @@ class Aquario:
             alvo, vel = (p.x, p.y), 0.0
         elif dormindo and p.cama is not None and esp not in ("medusa", "cascudo"):
             alvo, vel = (p.cama, CHAO - 1.2 - p.alto(self.terminal) * .5), .9
+            if self.visivel("ruinas") and abs(p.cama - self.x_enfeite("ruinas")) < 3:
+                alvo = self.topo_ruinas(p)    # dorme em cima da cabeca de pedra
         elif p.olhar and p.jeito == "curioso" and not dormindo:
             ox, oy = p.olhar[:2]              # chega perto para ver o que foi
             alvo, vel = (ox - math.copysign(meio + 2, ox - p.x), oy), 7.0
@@ -2882,6 +3100,14 @@ class Aquario:
             vel = 5.5
         elif p.corrente and self.visivel("pedra") and not dormindo and self.t < p.corrente[1]:
             alvo, vel = self.subir_corrente(p)
+        elif p.tunel and self.visivel("tunel") and not dormindo and self.t < p.tunel[2]:
+            alvo, vel = self.atravessar_tunel(p, meio)
+        elif p.descansa > self.t and self.visivel("ruinas") and not dormindo:
+            alvo, vel = self.topo_ruinas(p), 2.0          # descansando em cima das ruinas
+        elif (not dormindo and p.jeito == "curioso" and self.ostra_aberta()
+              and abs(p.x - self.x_enfeite("ostra")) < 30):
+            xo = self.x_enfeite("ostra")      # ronda a ostra aberta
+            alvo, vel = (xo + math.cos(self.t * .8 + p.matiz * 9) * 5, CHAO - 2.6), 3.0
         elif p.farol > self.t and self.aceso and not dormindo:
             alvo, vel = self.facho(4 + p.matiz * 7), 3.5      # seguindo o facho do farol
         elif p.rota and self.tem("anel") and not dormindo and self.t < p.rota[2]:
@@ -2923,6 +3149,15 @@ class Aquario:
                         p.corrente = [0, self.t + 25]
                     elif self.aceso and random.random() < .5:
                         p.farol = self.t + random.uniform(10, 20)
+                    elif (self.visivel("tunel") and p.alto(self.terminal) < 1
+                          and random.random() < (.35 if gosta else .1)):
+                        xt = self.x_enfeite("tunel")
+                        lado = 1 if p.x < xt else -1      # entra pelo lado mais perto
+                        p.tunel = [lado, 0, self.t + 30]
+                    elif self.visivel("ruinas") and random.random() < .1:
+                        p.descansa = self.t + random.uniform(8, 20)
+                    elif self.frio and self.visivel("fonte") and random.random() < .6:
+                        p.alvo = (self.x_enfeite("fonte") + random.uniform(-6, 6), random.uniform(CHAO - 5, CHAO - 2))
             alvo, vel = p.alvo, (.9 if dormindo else (2.4 + p.humor * .03) * (.8 + .4 * self.ritmo))
             if p.jeito == "preguicoso":
                 vel *= .7
@@ -3313,7 +3548,8 @@ class Aquario:
         self.figuras, self.silhuetas = [], []
         for k, e in self.enfeites.items():
             if e["visivel"]:
-                arte = BAU_ABERTO if k == "bau" and self.t % 14 > 10 else ENFEITES[k][3]
+                arte = (BAU_ABERTO if k == "bau" and self.t % 14 > 10 else
+                        OSTRA_ABERTA if k == "ostra" and self.ostra_aberta() else ENFEITES[k][3])
                 self.figuras.append((arte, self.x_enfeite(k), CHAO - len(arte) + .3, ENFEITES[k][2]))
         formas = [(f[0], f[1], f[2], False) for f in self.figuras]
         if self.visita:
@@ -3338,6 +3574,38 @@ class Aquario:
 
     def _enfeites_vivos(self, r, luz):
         """Peixes espiando pelas janelas do navio, o reflexo no espelho, a roda e o facho do farol."""
+        noite = self.noite or luz < .8
+        if self.visivel("ruinas") and noite:  # os olhos da cabeca de pedra brilham fraquinho
+            arte = ENFEITES["ruinas"][3]
+            x0 = self.x_enfeite("ruinas") - len(arte[0]) / 2
+            for i, ch in enumerate(arte[1]):
+                if ch == "o":
+                    r.car(x0 + i + .5, CHAO - 5 + .3 + 1.5, "o", cor(.5, .8, .5 + .12 * math.sin(self.t * 1.5)), 1.0, True)
+        if self.perola and self.ostra_aberta():
+            r.car(self.x_enfeite("ostra"), CHAO - 1.2, "o", cor(.6, .1, .95), 1.1, True)
+        if self.visivel("sino"):              # o badalo balanca quando o sino toca
+            balanco = math.sin(self.t * 9) * 1.2 * limitar(self.badalo - self.t, 0, 1)
+            r.car(self.x_enfeite("sino") + balanco, CHAO - .2, "o", cor(.12, .7, .65 * luz), 1.0, True)
+        if self.tem("comedouro"):
+            x, y = self.x_comedouro(), 1.15 + self.nivel
+            for i, ch in enumerate("\\_v_/"):
+                r.car(x - 2 + i, y, ch, cor(.1, .5, .62 * luz), 1.0, True)
+        for pl in self.plantas:
+            self._desenhar_planta(r, pl, luz)
+        if self.tem("caracol"):
+            x, y, onde, ida = self.caminho_caracol()
+            if onde == "chao":
+                txt, x0 = ("_@" if ida else "@_"), x - (1.5 if ida else .5)
+                for i, ch in enumerate(txt):
+                    r.car(x0 + i, y, ch, cor(.1, .55, .6 * luz), 1.0, True)
+            else:
+                r.car(x, y, "@", cor(.1, .55, .6 * luz), 1.0, True)
+        if self.tem("camaraozinho"):
+            c = self.camarao
+            pulo = abs(math.sin(self.t * 6)) * .5 if abs(c[1] - c[0]) > .5 and c[2] <= 0 else 0
+            txt = "~}°>" if c[1] >= c[0] else "<°{~"
+            for i, ch in enumerate(txt):
+                r.car(c[0] - 1.5 + i, CHAO - .45 - pulo, ch, cor(.02, .75, .65 * luz), .9, True)
         rd = self.roda()
         if rd:
             x, y = rd
@@ -3374,6 +3642,19 @@ class Aquario:
                     cara = ">°" if olha > 0 else "°<"
                 for k, ch in enumerate(cara):
                     r.car(mx - .5 + k, my - .4, ch, cor(q.matiz, .45, .5 * luz), .9)
+
+    def _desenhar_planta(self, r, pl, luz):
+        """Planta que voce plantou: cresce ao longo de 4 dias e floresce."""
+        x, g, s = self.x_planta(pl), self.crescimento(pl), pl["sorteio"]
+        alt = 1 + round(g * min(6, CHAO * .35))
+        h = (.28, .33, .42, .8)[s % 4]
+        for j in range(alt):
+            o = math.sin(self.t * 1.1 + s - j * .5) * min(.12 * (j + 1), .8)
+            ax, ay = x + o, CHAO - .4 - j * .92
+            r.car(ax, ay, "|" if j < alt - 1 or g < 1 else "*",
+                  cor(.92 if j == alt - 1 and g >= 1 else h, .75, (.38 + .3 * j / alt) * luz), 1.0, True)
+            if 0 < j < alt - 1 or (j == alt - 1 and g < 1 and j):
+                r.car(ax + (-.9 if j % 2 else .9), ay, "(" if j % 2 else ")", cor(h, .8, .5 * luz), 1.0, True)
 
     @staticmethod
     def _figura(r, linhas, x, y, h, luz, virada=False):
@@ -3440,6 +3721,10 @@ class Aquario:
             virado = p.lado > 0
         if p.especie == "celacanto" and self.t < p.de_ponta:
             return None if halo else self._de_ponta(r, p, luz)
+        if self.no_tunel(p):                  # dentro do tunel: so o olho aparece no escuro
+            if not halo and not p.dormindo:
+                r.car(p.x + p.lado * p.meio(self.terminal) * .5, p.y, "°", cor(p.matiz, .7, .7 * luz), 1.0, True)
+            return None
         giro = 1 if medusa else max(.35, abs(p.lado))
         passo = (1.0 if self.terminal else p.tam) * giro
         desce = 1.0 if self.terminal else p.tam * .95
@@ -4275,6 +4560,8 @@ class Janela:
             aq.config["pos_relogio"] = [round(limitar(fx, 0, 1), 3), round(limitar(fy, 0, 1), 3)]
             a, b = t.canto_relogio(*aq.config["pos_relogio"])
             ret = a - 1, b - .7, a + t.REL_L, b + t.rel_a + .7
+        elif self.movendo == "semente":
+            ret = x - 1, CHAO - 3, x + 1, CHAO
         else:
             larg = len(ENFEITES[self.movendo][3][0])
             aq.enfeites[self.movendo]["x"] = round(
@@ -4294,6 +4581,8 @@ class Janela:
             self.arrasto = None
             return self.fechar_menu()
         if self.movendo:                      # este clique larga o que estava no mouse
+            if self.movendo == "semente":
+                self.aq.plantar(self.celula(e)[0])
             self.movendo = None
             self.aq.salvar()
             return
@@ -4380,7 +4669,7 @@ class Janela:
                 if e.y >= self.h - self.barra and bx - .4 <= ux <= bx + len(nome) + .4:
                     return self.botao(acao, e)
             return
-        if self.aq.pegar_moeda(x, y):         # moeda afundando: clicou, pegou
+        if self.aq.pegar_moeda(x, y) or self.aq.pegar_perola(x, y):   # moeda afundando ou perola: pegou
             return
         pl = self.aq.placa
         if pl and abs(x - pl["peixe"].x) < len(pl["texto"]) / 2 + 3 and abs(y - pl["peixe"].y) < pl["peixe"].alto() + 2.5:
@@ -4513,6 +4802,8 @@ class Janela:
             preco(sub, "Escolher...", valor, lambda k=k: self.escolher_peixe(k))
         preco(g, "Formar casal", PRECO_CASAL, aq.formar_casal, bool(aq.casal()))
         preco(g, "Isca para visitantes", PRECO_ISCA, aq.jogar_isca, not aq.visita and aq.prox_visita > 6)
+        preco(g, tr("Semente de planta (%d de %d)") % (len(aq.plantas), MAX_PLANTAS), PRECO_SEMENTE,
+              self.comprar_semente, len(aq.plantas) < MAX_PLANTAS)
         g.add_separator()
         for titulo, catalogo, tem, comprar in (
                 ("Brinquedos", {k: v[:2] for k, v in BRINQUEDOS.items()}, aq.brinquedos, aq.comprar_brinquedo),
@@ -4545,6 +4836,8 @@ class Janela:
             c.add_separator()
             for k in visiveis:
                 item(c, tr("Mover %s com o mouse") % ENFEITES[k][0].lower(), lambda k=k: setattr(self, "movendo", k))
+        if aq.plantas:
+            item(c, "Arrancar a planta mais nova", aq.arrancar_planta)
         if not aq.enfeites and not aq.brinquedos:
             item(c, "Compre na Loja", None, "disabled")
         g.add_separator()
@@ -5066,6 +5359,11 @@ class Janela:
     def por_tema(self, k):
         if self.aq.comprar_tema(k):
             self.montar()
+
+    def comprar_semente(self):
+        if self.aq.comprar_semente():
+            self.fechar_menu()
+            self.movendo = "semente"          # a semente sai na ponta do mouse: clique para plantar
 
     def por_enfeite(self, k):
         if self.aq.comprar_enfeite(k):
@@ -5953,6 +6251,13 @@ EN.update({
     "Peixe-voador": "Flying fish", "salta e plana fora da água": "jumps and glides out of the water",
     "Peixe-anjo": "Angelfish", "desliza perto das algas": "glides near the plants",
     "Navio naufragado": "Shipwreck", "Espelho": "Mirror",
+    "Túnel de pedra": "Stone tunnel", "Ostra com pérola": "Pearl oyster", "Fonte termal": "Hot spring",
+    "Sino submerso": "Sunken bell", "Ruínas de Atlântida": "Ruins of Atlantis", "Comedouro": "Feeder",
+    "Caracol": "Snail", "Camarãozinho": "Little shrimp", "Pérola": "Pearl",
+    "Semente de planta (%d de %d)": "Plant seed (%d of %d)", "Arrancar a planta mais nova": "Pull out the newest plant",
+    "Pérola rara": "Rare pearl", "pegou uma pérola da ostra": "picked a pearl from the oyster",
+    "Mão verde": "Green thumb", "uma planta cresceu até florir": "a plant grew until it bloomed",
+    "Passagem secreta": "Secret passage", "20 passagens pelo túnel": "20 trips through the tunnel",
     "Pedra de bolhas": "Bubble stone", "Farol submarino": "Underwater lighthouse",
     "Roda d'água": "Water wheel", "Pista de corrida": "Race track", ", precisa da pedra de bolhas": ", needs the bubble stone",
     "Corrida": "Race", "Corrida em andamento": "Race in progress", "Os peixes estão dormindo": "The fish are asleep",
