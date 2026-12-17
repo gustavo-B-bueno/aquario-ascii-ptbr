@@ -4231,10 +4231,10 @@ class Janela:
         g = grupo(m, tr("Loja   $%d") % aq.moedas)
         c = grupo(g, tr("Peixe novo (%d de %d)") % (len(aq.peixes), MAX_PEIXES), "normal" if aq.vagas() > 0 else "disabled")
         for k, (nome, valor, _, _, _, faz) in ESPECIES.items():
-            e = grupo(c, "%s, %s   $%d" % (tr(nome), tr(faz), valor),
-                      "normal" if aq.moedas >= valor else "disabled")
-            preco(e, "Surpresa", valor, lambda k=k: self.novo(k))
-            preco(e, "Escolher...", valor, lambda k=k: self.escolher_peixe(k))
+            sub = grupo(c, "%s, %s   $%d" % (tr(nome), tr(faz), valor),
+                        "normal" if aq.moedas >= valor else "disabled")
+            preco(sub, "Surpresa", valor, lambda k=k: self.novo(k))
+            preco(sub, "Escolher...", valor, lambda k=k: self.escolher_peixe(k))
         preco(g, "Formar casal", PRECO_CASAL, aq.formar_casal, bool(aq.casal()))
         preco(g, "Isca para visitantes", PRECO_ISCA, aq.jogar_isca, not aq.visita and aq.prox_visita > 6)
         g.add_separator()
