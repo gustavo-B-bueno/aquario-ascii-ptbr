@@ -27,7 +27,7 @@ Mais formas de ganhar, para não depender só do foco. Meta: quem cuida do aquá
 - [x] **Moeda afundando.** De vez em quando uma moeda cai devagar pela água; clicar nela antes de chegar ao fundo rende 3.
 - [x] **Visitantes generosos.** Alguns visitantes, como o mergulhador e o barco fantasma, deixam cair uma moeda ao passar.
 - [x] **Missões do dia.** Três tarefas simples sorteadas por dia (por exemplo: carinho em todos os peixes, dar um camarão, alimentar no horário de sempre). Cada uma rende de 5 a 10, e completar as três dá um bônus. Ajudam a descobrir funções.
-- [ ] **Aposta na corrida.** Na pista de corrida, escolher um peixe antes da largada; se ele ganhar, a aposta dobra.
+- [x] **Aposta na corrida.** Na pista de corrida, escolher um peixe antes da largada; se ele ganhar, a aposta dobra.
 
 ## Etapa A: rápidas (★)
 
@@ -53,22 +53,22 @@ Desenhos virados para a direita; o comprimento cresce com a idade.
 
 Enfeites novos, cada um com um jeito próprio de os peixes usarem.
 
-- [ ] **Pedra porosa de bolhas.** Solta uma coluna de bolhas; os brincalhões entram na corrente, são levados para cima e repetem.
+- [x] **Pedra porosa de bolhas.** Solta uma coluna de bolhas; os brincalhões entram na corrente, são levados para cima e repetem.
 - [ ] **Túnel de pedra.** Os peixes entram por um lado e saem pelo outro; os tímidos se escondem dentro quando o mouse é sacudido; às vezes dois brincam de esconde-esconde.
 - [x] **Navio naufragado.** Grande e meio torto, com janelinhas por onde os peixes espiam. Casa ideal da moreia.
 - [ ] **Ostra com pérola.** Abre e fecha devagar; às vezes aparece uma pérola, que vai para a Coleção e rende moedas. Os curiosos rondam quando ela está aberta.
 - [x] **Espelho.** Os peixes param para ver o reflexo, desenhado invertido; o betta briga com ele.
 - [ ] **Fonte termal.** Solta bolhas quentes; nas noites frias da cidade escolhida, os peixes se juntam em volta.
-- [ ] **Farol submarino.** À noite acende e projeta um cone de luz que atrai os peixes acordados (e o plâncton, quando existir).
+- [x] **Farol submarino.** À noite acende e projeta um cone de luz que atrai os peixes acordados (e o plâncton, quando existir).
 - [ ] **Sino submerso.** Balança e solta um anel de bolhas no fim de cada sessão de foco; às vezes um peixe esbarra nele.
 - [ ] **Comedouro.** De onde cai a comida automática; os peixes aprendem a esperar ali nos horários.
-- [ ] **Roda d'água.** Fica sobre a pedra de bolhas e gira com a corrente; os brincalhões empurram para girar mais rápido.
+- [x] **Roda d'água.** Fica sobre a pedra de bolhas e gira com a corrente; os brincalhões empurram para girar mais rápido.
 - [ ] **Ruínas de Atlântida.** Cabeça de pedra com colunas; os peixes descansam em cima e à noite os olhos brilham fraquinho. Rara e cara.
-- [ ] **Pista de corrida.** Duas boias nas pontas; os mais rápidos apostam corrida e o vencedor ganha uma coroinha ♛ por alguns segundos.
+- [x] **Pista de corrida.** Duas boias nas pontas; os mais rápidos apostam corrida e o vencedor ganha uma coroinha ♛ por alguns segundos.
 
 ## Etapa B: médias (★★)
 
-- [ ] **3.1 Plâncton que brilha.** Em algumas noites, pontinhos azuis brilhantes aparecem e os peixes caçam. Dura alguns minutos e vale uma conquista.
+- [x] **3.1 Plâncton que brilha.** Em algumas noites, pontinhos azuis brilhantes aparecem e os peixes caçam. Dura alguns minutos e vale uma conquista.
 - [ ] **5.1 Pequenos moradores.** Caracóis e camarõezinhos, comprados na Loja, limpam o vidro e o fundo sozinhos, bem devagar. Os peixes às vezes vão espiar.
 - [ ] **5.2 Plantas que você planta.** A semente é comprada na Loja e plantada com o mouse. A planta cresce ao longo dos dias, e os peixes usam como esconderijo e lugar para dormir.
 
@@ -102,6 +102,7 @@ Ideias discutidas e deixadas de lado, para não serem esquecidas:
 
 ## Já feito
 
+- **Estruturas e etapa B, parte 1 (1.15.0):** pedra de bolhas e roda d'água, farol submarino e plâncton que brilha, pista de corrida com aposta.
 - **Novas espécies e estruturas parceiras (1.14.0):** tiktaalik, náutilo, betta, moreia, axolote, celacanto, peixe-voador e peixe-anjo; navio naufragado e espelho; Surpresa ou Escolher... na compra.
 - **Bloco 1, sono (1.7.0):** passar o mouse não acorda, acordar aos poucos ou de susto, cantinho para dormir e carinhas em ASCII.
 - **Bloco 2, relações (1.8.0):** amizades, território, ciúme, pais e filhotes.
