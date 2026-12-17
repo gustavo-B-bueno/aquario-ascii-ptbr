@@ -5672,8 +5672,8 @@ class Janela:
                 if ch != " ":
                     rabo = 1 - i / max(1, n - 1)
                     c = cor(.55, .4, .97) if ch == "°" else cor(p.matiz + rabo * .13, 1, .6)
-                    tela.create_text(110 + (i - (n - 1) / 2) * 13, 80 + (jj - (alt - 1) / 2) * 19, text=ch, fill=c,
-                                     font=(self.familia, 13, "bold"))
+                    tela.create_text(110 + (i - (n - 1) / 2) * 15, 85 + (jj - (alt - 1) / 2) * 22, text=ch, fill=c,
+                                     font=(self.familia, 16, "bold"))
         tela.create_text(215, 30, text=p.nome, anchor="w", fill="#f0b84a", font=(self.familia, 16, "bold"))
         especie = ESPECIES[p.especie][0] + (tr(", lendário") if p.lendario else "")
         tela.create_text(215, 56, text="%s, %s, %s" % (tr(especie), FASES[p.fase][1], JEITOS[p.jeito]),
@@ -5681,7 +5681,7 @@ class Janela:
         dias = int((time.time() - p.nasceu) // 86400)
         amigo = aq.melhor_amigo(p)
         feitos = [tr(TRUQUES[k][0]) for k, v in p.truques.items() if v >= VEZES_TRUQUE]
-        dados = [(tr("Idade"), tr("%d dias, desde %s") % (dias, time.strftime("%d/%m/%Y", time.localtime(p.nasceu)))),
+        dados = [(tr("Idade"), tr("%d dias (%s)") % (dias, time.strftime("%d/%m/%Y", time.localtime(p.nasceu)))),
                  (tr("Melhor Amigo"), amigo.nome if amigo else "—"),
                  (tr("Confiança"), "%d%%" % p.confianca),
                  (tr("Comida Preferida"), tr("camarão") if p.prefere == "camarao" else tr("flocos")),
@@ -6789,7 +6789,7 @@ EN.update({
     "virou %s": "became %s", "fez %s": "turned %s", "venceu uma corrida": "won a race",
     "%s aprendeu a %s!": "%s learned to %s!", "aprendeu a %s": "learned to %s",
     "Truque, %s: %s": "Trick, %s: %s", "aprendido": "learned", "precisa ser manso": "needs to be tame",
-    "Cartão de %s...": "%s's card...", ", lendário": ", legendary", "Idade": "Age", "%d dias, desde %s": "%d days, since %s",
+    "Cartão de %s...": "%s's card...", ", lendário": ", legendary", "Idade": "Age", "%d dias (%s)": "%d days (%s)",
     "Comida Preferida": "Favorite Food", "Truques": "Tricks", "Momentos Marcantes": "Special Moments",
     "camarão": "shrimp", "flocos": "flakes", "cartao": "card", "Cartão salvo em Imagens": "Card saved in Pictures",
     "Não consegui salvar o cartão": "Couldn't save the card", "Código de %s copiado": "%s's code copied",
