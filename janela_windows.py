@@ -218,6 +218,27 @@ def sobre():
     return len(textos)
 
 
+def album():
+    """O album abre com as fotos e GIFs ja tirados, e as setas trocam a imagem."""
+    fotos = j.album()
+    if not fotos:
+        return "sem fotos"
+    ini = time.perf_counter()
+    jan = j.ver_album()
+    resultado["album_abriu_ms"] = round((time.perf_counter() - ini) * 1000)
+    jan.lift()
+    for _ in range(5):
+        jan.update()
+        time.sleep(.1)
+    x, y, larg, alt = jan.winfo_rootx(), jan.winfo_rooty(), jan.winfo_width(), jan.winfo_height()
+    (SAIDA / "album.png").write_bytes(aq.fazer_png(larg, alt, aq.capturar_tela(x, y, larg, alt)))
+    jan.event_generate("<Left>")
+    jan.update()
+    jan.event_generate("<Escape>")
+    j.raiz.update()
+    return len(fotos)
+
+
 def terminar():
     quadros = list(Path(aq.pasta_imagens()).glob("*.gif"))
     resultado["gif_salvo"] = [q.stat().st_size for q in quadros]
@@ -234,7 +255,7 @@ def terminar():
     (SAIDA / "resultado.json").write_text(json.dumps(resultado, indent=2, ensure_ascii=False), "utf-8")
     j.sair()
     import base64                             # as imagens vao no registro, em base64
-    for nome in ("janela", "menu", "compra", "sobre"):
+    for nome in ("janela", "menu", "compra", "sobre", "album"):
         foto = SAIDA / (nome + ".png")
         if foto.exists():
             print("FOTO-%s-INICIO" % nome + base64.b64encode(foto.read_bytes()).decode() + "FOTO-FIM")
@@ -247,7 +268,8 @@ j.raiz.after(8400, lambda: medir("letras", letras))
 j.raiz.after(8700, lambda: medir("painel", painel))
 j.raiz.after(8850, lambda: medir("compra", compra))
 j.raiz.after(8950, lambda: medir("sobre", sobre))
-j.raiz.after(9900, terminar)
+j.raiz.after(9700, lambda: medir("album", album))
+j.raiz.after(14000, terminar)
 j.raiz.mainloop()
 print(json.dumps(resultado, indent=2, ensure_ascii=False))
 sys.exit(1 if falhas else 0)

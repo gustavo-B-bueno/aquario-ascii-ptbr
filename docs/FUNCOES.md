@@ -47,6 +47,14 @@ O menu continua aberto depois de você marcar uma opção, para dar para mudar v
 - **Coleção:** espécies, visitantes e conquistas já vistos, árvore da família, foto e GIF.
 - **Ajustes:** janela, zoom, fluidez, lembretes, comida automática, reações ao PC, atalhos, idioma e atualização.
 
+## Datas e lembranças
+
+- **Aniversário dos peixes:** todo mês no primeiro ano de vida e depois todo ano, no dia em que o peixe nasceu, aparece um bolinho com velinhas no fundo. O aniversariante nada em volta dele, entre confetes, e fica mais feliz.
+- **Aniversário do aquário:** no dia em que ele foi instalado, a cada ano, tem confete e um resumo: filhotes nascidos, visitantes vistos e os melhores amigos. O resumo também pode ser visto quando quiser, em Coleção → Resumo do aquário.
+- **Páscoa:** da quinta-feira santa à segunda-feira depois da Páscoa, 5 ovinhos coloridos ficam escondidos no fundo, meio atrás das algas. Clique neles para achar: cada um vale $3, e achar todos dá um bônus.
+- **Álbum:** em Coleção → Álbum, as fotos e GIFs tirados pelo aquário aparecem numa galeria, com a data. Os GIFs se mexem; as setas trocam a imagem.
+- **Tema claro:** em Aquário → Tema, "Claro" (grátis) deixa as letras escuras, para papel de parede claro.
+
 ## Os peixes
 
 Até **12 peixes**, de 15 espécies:
