@@ -72,6 +72,11 @@ Mais formas de ganhar, para não depender só do foco. Meta: quem cuida do aquá
 - [ ] **Tema claro.** Água e letras pensadas para papel de parede claro.
 - [ ] **Criar o peixe na compra.** Ao comprar, escolher entre **Surpresa** (sorteado, como hoje) e **Escolher...**, que abre uma janelinha própria no estilo do menu: prévia do peixe ao vivo, paleta de cores e, no peixinho, o formato do corpo. O jeito continua sorteado.
 
+## Painel e capacidade
+
+- [ ] **Painel do aquário.** Ao passar o mouse, o painel mostra só o resumo do aquário (água, comida média, moedas, próximo horário de comida, quantos dormem ou estão com fome). A lista de peixes abre só quando você pede, e cada peixe tem uma vista própria, fixa, com ◄ ► para trocar. Passar o mouse não troca mais o peixe. Corrigir o texto cortado no canto direito.
+- [ ] **Mais peixes.** Aumentar o limite de 8 peixes (o painel acima já pensado para muitos).
+
 ## Fora por agora
 
 Ideias discutidas e deixadas de lado, para não serem esquecidas:
