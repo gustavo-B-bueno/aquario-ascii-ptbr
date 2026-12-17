@@ -3358,6 +3358,7 @@ class Janela:
                 self.bandeja = None
         self.fps, self.custo, self.fps_real = self.aq.config["fps"], 0.0, 0.0
         self.atras = False
+        self.vista, self.pagina, self.zonas = "aquario", 0, []   # painel: o que mostra e onde clicar
         self.marcas = []
         import gc
         gc.callbacks.append(self._coleta)

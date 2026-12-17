@@ -155,13 +155,15 @@ def painel():
     vistas = []
     for v in ("aquario", "lista", "peixe"):
         j.ir_vista(v, j.aq.peixes[0] if v == "peixe" else None)
-        j.quadro()
+        j.info()                          # o mouse do CI nao esta no aquario: desenha direto
+        j.pui.fim()
         j.raiz.update()
         vistas.append((v, j.plinhas, len(j.zonas)))
     j.ir_vista("aquario")
-    j.quadro()
+    j.info()
     x0, x1, y, _ = j.zonas[0]
     ev = type("E", (), {"x": (x0 + 1) * j.pui.cw, "y": y * j.pui.ch, "delta": 120})()
+    j.mouse_dentro = (True, True, False)
     j.clicar_painel(ev)
     if j.vista != "lista":
         falhas.append("o botao [Peixes] nao abriu a lista")
