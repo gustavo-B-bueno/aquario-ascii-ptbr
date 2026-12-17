@@ -63,6 +63,15 @@ Mais formas de ganhar, para não depender só do foco. Meta: quem cuida do aquá
 - [ ] **Tesouro e pérola valem moedas.** O tesouro ao limpar (3.3) e a pérola da ostra rendem moedas, além de irem para a Coleção.
 - [ ] **Aposta na corrida.** Na pista de corrida, escolher um peixe antes da largada; se ele ganhar, a aposta dobra.
 
+## Datas, memórias e personalização
+
+- [ ] **Aniversário dos peixes.** No dia em que o peixe completa mais um ano (ou mês, nos primeiros meses), aparece um bolinho em ASCII e confete em volta dele.
+- [ ] **Aniversário do aquário.** Uma pequena festa no dia em que ele foi instalado, com um resumo do ano: peixes nascidos, visitantes vistos e o melhor amigo de cada um.
+- [ ] **Páscoa.** Ovinhos coloridos escondidos no fundo, para achar com o mouse.
+- [ ] **Álbum na Coleção.** As fotos e GIFs tirados ficam numa galeria dentro do aquário, com a data.
+- [ ] **Tema claro.** Água e letras pensadas para papel de parede claro.
+- [ ] **Criar o peixe na compra.** Ao comprar, escolher entre **Surpresa** (sorteado, como hoje) e **Escolher...**, que abre uma janelinha própria no estilo do menu: prévia do peixe ao vivo, paleta de cores e, no peixinho, o formato do corpo. O jeito continua sorteado.
+
 ## Fora por agora
 
 Ideias discutidas e deixadas de lado, para não serem esquecidas:
@@ -71,6 +80,11 @@ Ideias discutidas e deixadas de lado, para não serem esquecidas:
 - **1.2 Respeitar a digitação.** Peixes mais calmos enquanto você digita.
 - **1.3 Água quente com CPU alta.** Bolhas e peixes lentos com a CPU alta por muito tempo.
 - **4.1 Resumo do dia.** Diário com o que aconteceu no aquário.
+- **Modo reunião.** Sumir ou parar a animação ao apresentar ou compartilhar a tela.
+- **Vários monitores.** Um aquário por tela, com peixes passando de um para o outro.
+- **Sincronizar entre PCs.** Save numa pasta do OneDrive ou Google Drive.
+- **Visitar o aquário de um amigo.** Código que traz os peixes do amigo como visitas.
+- **Easter egg.** Sequência secreta que faz os peixes nadarem em formação de coração.
 
 ## Já feito
 
