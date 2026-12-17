@@ -60,6 +60,7 @@ The full guide, with every feature explained, is in **[docs/FEATURES.md](docs/FE
 
 **Fish**
 
+- Tricks (draw a circle with the mouse, double-click) and a fish card with its special moments
 - Fish and aquarium birthdays, Easter eggs, a photo and GIF album and a light theme
 - Tunnel, pearl oyster, hot spring, bell, ruins of Atlantis, feeder, snail, little shrimp and plants you sow
 - Bubble stone with a water wheel, underwater lighthouse, glowing plankton and a race track with bets

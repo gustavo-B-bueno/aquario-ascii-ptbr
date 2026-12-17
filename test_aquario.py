@@ -2,6 +2,7 @@
 import importlib.machinery
 import importlib.util
 import json
+import math
 import os
 import random
 import shutil
@@ -411,6 +412,47 @@ class Vida(Base):
                             sum(int(aq.cor(.5, .5, .2)[i:i + 2], 16) for i in (1, 3, 5)))
         finally:
             aq.usar_tema("recife")
+
+    def test_truques_e_momentos(self):
+        a = self.a
+        a.ocioso = 0
+        a.peixes = [aq.Peixe({"especie": "comum", "xp": 300, "saciedade": 99, "humor": 90, "confianca": 80}),
+                    aq.Peixe({"especie": "comum", "xp": 300, "saciedade": 99, "humor": 90, "confianca": 20})]
+        manso, arisco = a.peixes
+        manso.x, manso.y = aq.LARGURA / 2, aq.CHAO / 2
+        arisco.x, arisco.y = 3, aq.CHAO - 2
+        self.assertFalse(a.truque(arisco, "salto"))           # arisco nao aprende
+        for vez in range(aq.VEZES_TRUQUE):
+            cx, cy = manso.x, manso.y                          # desenha um circulo em volta do peixe
+            for k in range(40):
+                ang = k / 40 * 2 * math.pi * 1.1
+                a.cursor = (cx + math.cos(ang) * 6, cy + math.sin(ang) * 3)
+                a.passo(1 / 30)
+            a._ver_truques()
+            self.assertIsNotNone(manso.truque, vez)
+            y0, menor = manso.y, manso.y
+            for _ in range(60):
+                a.passo(1 / 30)
+                menor = min(menor, manso.y)
+            self.assertIsNone(manso.truque)
+            self.assertLess(menor, y0 - 1)                    # subiu no looping
+            a.cursor = None
+            a.passo(1 / 30)
+        self.assertEqual(manso.truques["volta"], aq.VEZES_TRUQUE)
+        self.assertTrue(any("aprendeu" in m[1] for m in manso.momentos))
+        self.assertTrue(a.truque(manso, "salto"))
+        self.assertEqual(manso.truques["salto"], 1)
+        # um vai e volta rapido e horizontal continua sendo sacudida, nao circulo
+        a.cursor = (10, 5)
+        for k in range(20):
+            a.cursor = (10 + (6 if k % 2 else -6), 5)
+            a.passo(1 / 30)
+        self.assertGreater(a.espanto, a.t)
+        a.salvar()
+        b = aq.Aquario()
+        q = next(x for x in b.peixes if x.id == manso.id)
+        self.assertEqual(q.truques.get("volta"), aq.VEZES_TRUQUE)
+        self.assertEqual(len(q.momentos), len(manso.momentos))
 
     def test_especies_novas(self):
         a = self.a

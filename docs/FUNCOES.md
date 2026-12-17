@@ -55,6 +55,11 @@ O menu continua aberto depois de você marcar uma opção, para dar para mudar v
 - **Álbum:** em Coleção → Álbum, as fotos e GIFs tirados pelo aquário aparecem numa galeria, com a data. Os GIFs se mexem; as setas trocam a imagem.
 - **Tema claro:** em Aquário → Tema, "Claro" (grátis) deixa as letras escuras, para papel de parede claro.
 
+## Truques e cartão do peixe
+
+- **Truques:** só os peixes mansos (confiança alta) aprendem. Desenhar um círculo com o mouse perto de um deles faz ele dar uma volta (um looping); um clique duplo nele faz ele saltar. Depois de 5 repetições, o truque fica aprendido e ele passa a fazer sozinho de vez em quando. O progresso aparece no menu Peixes. Um arisco que ainda não confia mostra "?".
+- **Cartão do peixe:** em Peixes → Cartão de..., com o desenho do peixe, espécie, fase e jeito, idade, melhor amigo, confiança, comida preferida, truques aprendidos e os momentos marcantes (quando chegou, cresceu, fez amigo, teve filhote, fez aniversário, venceu corrida, aprendeu truque). "Salvar imagem" guarda o cartão em Imagens (e no álbum); "Copiar código" copia o código para mandar o peixe a um amigo.
+
 ## Os peixes
 
 Até **12 peixes**, de 15 espécies:

@@ -58,6 +58,7 @@ O guia completo, com cada função explicada, está em **[docs/FUNCOES.md](docs/
 
 **Peixes**
 
+- Truques (círculo com o mouse e clique duplo) e cartão do peixe com os momentos marcantes
 - Aniversário dos peixes e do aquário, ovinhos de Páscoa, álbum de fotos e GIFs e tema claro
 - Túnel, ostra com pérola, fonte termal, sino, ruínas de Atlântida, comedouro, caracol, camarãozinho e plantas que você planta
 - Pedra de bolhas com roda d'água, farol submarino, plâncton que brilha e pista de corrida com aposta

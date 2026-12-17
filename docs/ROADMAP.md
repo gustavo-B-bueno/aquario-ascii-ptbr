@@ -83,8 +83,8 @@ Enfeites novos, cada um com um jeito próprio de os peixes usarem.
 
 ## Etapa C: maiores
 
-- [ ] **4.2 Cartão do peixe (★★).** Imagem com o desenho do peixe, idade, melhor amigo, confiança, comida preferida e momentos marcantes, para salvar ou mandar a alguém. Fica para o fim porque aproveita a comida preferida, a idade e o resto que entrar antes.
-- [ ] **2.1 Truques (★★★).** Só os peixes mansos aprendem. Desenhar um círculo com o mouse perto de um deles faz ele dar uma volta, e um clique duplo faz ele saltar. Depois de 5 repetições, o truque fica aprendido e ele passa a fazer sozinho de vez em quando. É a mais trabalhosa, deixada por último.
+- [x] **4.2 Cartão do peixe (★★).** Imagem com o desenho do peixe, idade, melhor amigo, confiança, comida preferida e momentos marcantes, para salvar ou mandar a alguém. Fica para o fim porque aproveita a comida preferida, a idade e o resto que entrar antes.
+- [x] **2.1 Truques (★★★).** Só os peixes mansos aprendem. Desenhar um círculo com o mouse perto de um deles faz ele dar uma volta, e um clique duplo faz ele saltar. Depois de 5 repetições, o truque fica aprendido e ele passa a fazer sozinho de vez em quando. É a mais trabalhosa, deixada por último.
 
 ## Depois do roadmap
 
@@ -106,6 +106,7 @@ Ideias discutidas e deixadas de lado, para não serem esquecidas:
 
 ## Já feito
 
+- **Etapa C (1.18.0):** cartão do peixe com momentos marcantes e truques (volta e salto).
 - **Datas, memórias e personalização (1.17.0):** aniversário dos peixes e do aquário, ovinhos de Páscoa, álbum e tema claro.
 - **Licença e autoria (1.16.1):** PolyForm Noncommercial 1.0.0, aviso de autoria no código, janela Sobre e SHA-256 nas notas das releases.
 - **Estruturas e etapa B, parte 2 (1.16.0):** túnel, ostra com pérola, fonte termal, sino, comedouro, ruínas de Atlântida, pequenos moradores e plantas.
