@@ -74,7 +74,7 @@ Mais formas de ganhar, para não depender só do foco. Meta: quem cuida do aquá
 
 ## Painel e capacidade
 
-- [ ] **Painel do aquário.** Ao passar o mouse, o painel mostra só o resumo do aquário (água, comida média, moedas, próximo horário de comida, quantos dormem ou estão com fome). A lista de peixes abre só quando você pede, e cada peixe tem uma vista própria, fixa, com ◄ ► para trocar. Passar o mouse não troca mais o peixe. Corrigir o texto cortado no canto direito.
+- [ ] **Painel do aquário.** Ao passar o mouse, o painel mostra só o resumo do aquário (água, comida média, moedas, próximo horário de comida, quantos dormem ou estão com fome). A lista de peixes abre só quando você pede, e cada peixe tem uma vista própria, fixa, com ◄ ► para trocar. Passar o mouse não troca mais o peixe. Corrigir o texto cortado no canto direito. Textos do painel por extenso e com iniciais maiúsculas (Próxima Comida, Melhor Amigo, Confiança, Crescimento, Território, Idade).
 - [ ] **Mais peixes.** Aumentar o limite de 8 peixes (o painel acima já pensado para muitos).
 
 ## Fora por agora
