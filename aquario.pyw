@@ -25,7 +25,7 @@ import zlib
 from functools import lru_cache
 from pathlib import Path
 
-VERSAO = "1.10.2"                  # suba a cada envio ao GitHub: e o que o atualizador compara
+VERSAO = "1.11.0"                  # suba a cada envio ao GitHub: e o que o atualizador compara
 REPOSITORIO = "gustavo-B-bueno/aquario-ascii-ptbr"
 
 # ----------------------------------------------------------------- idioma
@@ -63,7 +63,7 @@ XP_POR_FLOCO = 5
 SACIEDADE_POR_FLOCO = 12
 FASES = [(0, "alevino"), (40, "filhote"), (120, "jovem"),
          (280, "adulto"), (560, "grande"), (1000, "gigante")]
-MAX_PEIXES = 8
+MAX_PEIXES = 12
 HORA_DORMIR, HORA_ACORDAR = 23, 6
 
 PASTA = Path(os.environ.get("AQUARIO_PASTA") or Path.home() / ".aquario-ascii")
@@ -121,7 +121,7 @@ CONFIG_PADRAO = {"pos": None, "escala": 1.0, "fundo": "transparente",
                  "topo": True, "relogio": True, "tam": None,
                  "pos_relogio": [.5, 0.0], "travado": False,
                  "tema": "recife", "cardume": True, "comida_auto": [], "cidade": None,
-                 "reacoes": None, "fps": 30, "fps_revisto": False, "borda_auto": True, "letras_nitidas": True, "agua": "salgada", "chao": "areia",
+                 "reacoes": None, "fps": 30, "fps_revisto": False, "painel_tam": 1.0, "borda_auto": True, "letras_nitidas": True, "agua": "salgada", "chao": "areia",
                  "algas": "medias", "tipos_alga": ["fita", "arbusto", "folha"], "efeitos": None,
                  "atualizar_auto": True, "instalar_sozinho": False, "ult_verificacao": 0, "lembretes": None, "atalhos": True,
                  "idioma": None}
@@ -1249,6 +1249,7 @@ class Aquario:
         v = c["reacoes"] if isinstance(c["reacoes"], dict) else {}
         c["reacoes"] = {k: v[k] if isinstance(v.get(k), bool) else ligada for k, (_, ligada) in REACOES.items()}
         c["fps"] = c["fps"] if c["fps"] in (30, 60) else 30
+        c["painel_tam"] = c["painel_tam"] if c["painel_tam"] in (.85, 1.0, 1.2, 1.4) else 1.0
         if c["fps_revisto"] is not True:   # ate a 1.6.2 o padrao era 60: todos passam a 30 uma vez
             c["fps"], c["fps_revisto"] = 30, True
         c["atualizar_auto"] = c["atualizar_auto"] is not False
@@ -2876,6 +2877,15 @@ class Tela:
         self.lotes, self.buf = set(), []      # camadas desenhadas como linhas inteiras
         self.secao("")
 
+    def apagar(self):
+        for sec in self.secoes.values():
+            for item in sec[0]:
+                self.cv.delete(item)
+        for m in (self.marcos or {}).values():
+            self.cv.delete(m)
+        self.secoes, self.marcos = {}, None
+        self.secao("")
+
     def preparar(self):
         """Um marco vazio por camada, na ordem de CAMADAS. Item novo entra logo
         abaixo do marco da sua camada: sem reordenar a tela inteira (isso travava)."""
@@ -3317,6 +3327,7 @@ class Janela:
         self.cv.bind("<ButtonPress-1>", self.apertou)
         self.cv.bind("<B1-Motion>", self.arrastou)
         self.cv.bind("<ButtonRelease-1>", self.soltou)
+        self.cv.bind("<Control-MouseWheel>", self.ajustar_tamanho_painel)
         self.cv.bind("<Button-3>", lambda e: self.fechar_menu() if getattr(self, "menu_janela", None) else self.menu(e))
         self.cv.bind("<Motion>", self.seta)
         raiz.report_callback_exception = lambda tipo, erro, *r: (
@@ -3414,6 +3425,7 @@ class Janela:
         self.moldura = [ret(0, 0, 1, 1, width=0, fill="#2c5f86" if i < 4 else "#6fc3ef",
                             state="hidden", tags="ui") for i in range(8)]
         self.ui.preparar()                    # ...e textos do painel acima de tudo
+        self.pui = None                       # textos do painel: tamanho proprio (Ajustes > Painel)
         if cfg["tam"]:
             w, h = (v * self.dpi for v in cfg["tam"])
         else:
@@ -3440,7 +3452,8 @@ class Janela:
             cv.coords(item, 0, h * i / 24, w, h * (i + 1) / 24 + 1)
         cv.coords(self.chao, 0, CHAO * ch, w, h)
         self.py = 1.4 * ch
-        self.pcol = min(w / self.ui.cw, 54)
+        self.criar_pui()
+        self.pcol = min(w / self.pui.cw, 54)
         self.ajustar_painel()
         g, k = round(4 * self.dpi), round(12 * self.dpi)
         for item, r in zip(self.moldura, (
@@ -3449,13 +3462,41 @@ class Janela:
             cv.coords(item, *r)
         self.raiz.geometry("%dx%d+%d+%d" % (w, h, x, y))
 
+    PAINEL_COLS = 48                          # largura que o painel pede, em letras
+
+    def criar_pui(self):
+        """Tela do painel no tamanho escolhido, encolhendo se nao couber no aquario."""
+        base = 13 * self.dpi * self.aq.config["painel_tam"]
+        livre = self.h - self.barra - self.py
+        cabe_alto = livre / ((6 * 1.2 + .6) * 1.08)          # 6 linhas, a vista mais alta
+        cabe_largo = self.w / (self.PAINEL_COLS * .62)
+        px = round(max(8 * self.dpi, min(base, cabe_alto, cabe_largo)), 1)
+        if self.pui and self.pui.px == px:
+            return
+        if self.pui:
+            self.pui.apagar()
+        self.pui = Tela(self.cv, self.familia, px, "ui")
+        self.pui.preparar()
+
     def contar_linhas(self):
+        vista = getattr(self, "vista", "aquario")
+        if vista == "peixe" and self.foco in self.aq.peixes:
+            return 5
+        if vista == "lista":
+            return 1 + self.linhas_lista()[0]
         return 4 + bool(self.aq.config["cidade"]) + (self.aq.cpu is not None)
+
+    def linhas_lista(self):
+        """(linhas por pagina, colunas, peixes por pagina) da lista de peixes."""
+        livre = (self.h - self.barra - self.py) / (1.2 * self.pui.ch) - 1.6
+        colunas = max(1, min(3, int((self.pcol - 1) // 23)))
+        linhas = max(1, min(math.ceil(len(self.aq.peixes) / colunas), int(livre)))
+        return linhas, colunas, linhas * colunas
 
     def ajustar_painel(self):
         self.plinhas = self.contar_linhas()
-        self.pfim = self.py + (.3 + 1.2 * self.plinhas) * self.ui.ch
-        self.cv.coords(self.painel, 0, self.py, self.pcol * self.ui.cw, self.pfim)
+        self.pfim = self.py + (.3 + 1.2 * self.plinhas) * self.pui.ch
+        self.cv.coords(self.painel, 0, self.py, self.pcol * self.pui.cw, self.pfim)
 
     def area(self):
         """Area util do monitor principal (sem a barra de tarefas)."""
@@ -3575,7 +3616,7 @@ class Janela:
         """O painel de status esta na frente do relogio?"""
         x, y = self.tela.canto_relogio(*self.aq.config["pos_relogio"])
         return ((y - .5) * self.tela.ch < self.pfim
-                and (x - .5) * self.tela.cw < self.pcol * self.ui.cw)
+                and (x - .5) * self.tela.cw < self.pcol * self.pui.cw)
 
     def apertou(self, e):
         if getattr(self, "menu_janela", None):   # clique fora do menu so o fecha
@@ -3587,7 +3628,8 @@ class Janela:
             return
         x, y = self.celula(e)
         borda = self.borda(e)
-        peixe = None if borda or y >= CHAO else self.aq.perto(x, y)
+        no_painel = self.no_painel(e)
+        peixe = None if borda or no_painel or y >= CHAO else self.aq.perto(x, y)
         self.arrasto = [e.x_root, e.y_root, self.raiz.winfo_x(), self.raiz.winfo_y(), False,
                         borda, self.w, self.h, peixe]
 
@@ -3657,6 +3699,8 @@ class Janela:
             self.aq.config["pos"] = [a[2] + e.x_root - a[0], a[3] + e.y_root - a[1]]
             self.aq.salvar()
             return
+        if self.no_painel(e):                 # botoes e nomes do painel
+            return self.clicar_painel(e)
         x, y = self.celula(e)
         if y >= CHAO:
             ux = e.x / self.ui.cw
@@ -3680,11 +3724,10 @@ class Janela:
     def botao(self, nome, e):
         if nome == "alimentar":
             self.aq.alimentar()
-        elif nome == "carinho":
-            self.aq.carinho(self.foco)
+        elif nome == "carinho":               # na vista do peixe, nele; senao, no mais carente
+            self.aq.carinho(self.foco if getattr(self, "vista", "") == "peixe" else None)
         elif nome == "menu":
             self.menu(e)
-
         else:
             self.aq.redimensionar(self.foco, .1 if nome == "+" else -.1)
 
@@ -3896,6 +3939,10 @@ class Janela:
         c = grupo(g, "Zoom do desenho")
         for nome, v in (("Pequeno", .8), ("Médio", 1.0), ("Grande", 1.4), ("Enorme", 1.9)):
             escolha(c, nome, cfg["escala"] == v, lambda v=v: self.mudar("escala", v))
+        c = grupo(g, "Tamanho do painel")
+        for nome, v in (("Pequeno", .85), ("Médio", 1.0), ("Grande", 1.2), ("Muito grande", 1.4)):
+            escolha(c, nome, abs(cfg["painel_tam"] - v) < .01, lambda v=v: self.mudar("painel_tam", v))
+        item(c, "Dica: Ctrl + roda do mouse sobre o painel", None, "disabled")
         c = grupo(g, "Fluidez")
         for v, nome in ((30, "Leve, 30 fps"), (60, "Suave, 60 fps (PC folgado)")):
             reduzido = tr(" (PC ocupado, usando 30)") if v == 60 and cfg["fps"] == 60 and self.fps == 30 else ""
@@ -4192,7 +4239,7 @@ class Janela:
             self.aq.config["relogio"] = True
         if chave == "fps":
             self.fps, self.custo = valor, 0.0
-        if chave in ("escala", "fundo", "agua"):
+        if chave in ("escala", "fundo", "agua", "painel_tam"):
             self.montar()
         if chave in ("fundo", "borda_auto"):
             self.reamostrar_fundo() if self.aq.config["borda_auto"] else self.ajustar_chave()
@@ -4392,8 +4439,8 @@ class Janela:
             for itens, v in zip(([self.painel], self.moldura, [self.placa]), visivel):
                 for item in itens:
                     self.cv.itemconfigure(item, state="normal" if v else "hidden")
-        if dentro:
-            self.foco = self.aq.perto(x, y, 0) or self.foco
+        if self.foco not in self.aq.peixes and self.aq.peixes:   # soltou no mar, foi embora...
+            self.foco = self.aq.peixes[0]
         self.aq.passo(dt)
         self.tocar_sino()
         self.marcar("simulacao")
@@ -4406,8 +4453,9 @@ class Janela:
             self.marcar("painel")
         self.tela.fim()
         self.ui.fim()
+        self.pui.fim()
         self.marcar("fim do desenho")
-        itens = self.tela.total(), self.ui.total()
+        itens = self.tela.total(), self.ui.total() + self.pui.total()
         if painel and itens != self.ordem and self.ui.marcos is None:
             self.ordem = itens                # so sem marcos: com eles a ordem ja nasce certa
             self.cv.tag_raise("ui")
@@ -4734,51 +4782,194 @@ class Janela:
         del lista[i]
         self.mudar("lembretes", lista)
 
+    # -- o painel: resumo do aquario, lista de peixes ou um peixe so
+    APAGADO, BOTAO = "#7f9bb8", "#9fd2f3"
+
+    def no_painel(self, e):
+        return (self.mouse_dentro and self.mouse_dentro[0] and self.py <= e.y <= self.pfim
+                and e.x <= self.pcol * self.pui.cw)
+
+    def clicar_painel(self, e):
+        ux, uy = e.x / self.pui.cw, e.y / self.pui.ch
+        for x0, x1, y, acao in self.zonas:
+            if x0 - .4 <= ux <= x1 + .4 and abs(uy - y) < .62:
+                acao()
+                return self.ajustar_painel()
+
+    def ir_vista(self, vista, peixe=None):
+        self.vista = vista
+        if peixe is not None:
+            self.foco = peixe
+        self.ajustar_painel()
+
+    def passar_peixe(self, passo):
+        ps = self.aq.peixes
+        if ps:
+            i = ps.index(self.foco) if self.foco in ps else 0
+            self.foco = ps[(i + passo) % len(ps)]
+
+    def botao_painel(self, x, y, texto, acao):
+        """Texto clicavel no painel (x em letras, y na linha)."""
+        self.pui.txt(x, y, texto, self.BOTAO)
+        self.zonas.append((x, x + len(texto), y, acao))
+
+    def medidor(self, x, y, rotulo, v, matiz, largura, pct=True, lr=None):
+        t, baixo = self.pui, v < 25 and matiz is not None
+        lr = len(rotulo) + 1 if lr is None else lr
+        t.txt(x, y, rotulo, self.APAGADO)
+        c = "#ff8f6b" if baixo else cor(matiz if matiz is not None else .35, .8, .62)
+        t.txt(x + lr, y, barra(v, largura).replace("#", "█").replace("-", "░"), c)
+        if pct:
+            t.txt(x + lr + largura + 1, y, "%3d%%" % limitar(v, 0, 100),
+                  "#ff8f6b" if baixo else cor(matiz if matiz is not None else .35, .5, .78))
+
     def info(self):
-        p, t = self.foco, self.ui
-        y0, col = self.py / t.ch, self.pcol
-        dias = int((time.time() - p.nasceu) // 86400)
-        idade = (tr("%d dia") if dias == 1 else tr("%d dias")) % dias
-        titulo = descrever(p, jeito=True, comum=False)
-        if p.pais and len(titulo + p.pais + idade) + 11 < col:
-            titulo += tr(", de %s") % p.pais
-        t.txt(1.5, y0 + .75, titulo, cor(p.matiz, .9, .7))
-        t.txt(col - 2 - len(idade), y0 + .75, idade, "#7f9bb8")
-        # grade de duas colunas: rotulo | barra | porcentagem, tudo alinhado
-        rotulos = [tr(x) for x in ("comida", "humor", "água", "cresce", "moedas")]
-        lr = max(map(len, rotulos)) + 1
-        pct = 5 if (col - 3 - 2 * (lr + 5) - 3) / 2 >= 4 else 0   # aquario estreito: sem as porcentagens
-        n = int(max(3, min(10, (col - 3 - 2 * (lr + pct) - 3) / 2)))
-        x2 = 1.5 + lr + n + pct + 3                   # onde comeca a segunda coluna
-        apagado = "#7f9bb8"
-
-        def medidor(x, y, nome, v, matiz, largura=n):
-            baixo = v < 25 and nome != "cresce"
-            t.txt(x, y, tr(nome), apagado)
-            t.txt(x + lr, y, barra(v, largura).replace("#", "█").replace("-", "░"),
-                  "#ff8f6b" if baixo else cor(matiz, .8, .62))
-            if pct:
-                t.txt(x + lr + largura + 1, y, "%3d%%" % limitar(v, 0, 100), "#ff8f6b" if baixo else cor(matiz, .5, .78))
-
-        medidor(1.5, y0 + 1.95, "comida", p.saciedade, .1)
-        medidor(x2, y0 + 1.95, "humor", p.humor, .9)
-        medidor(1.5, y0 + 3.15, "água", 100 - self.aq.sujeira, .53)
-        t.txt(x2, y0 + 3.15, tr("moedas"), apagado)
-        t.txt(x2 + lr, y0 + 3.15, "$%d" % self.aq.moedas, cor(.13, .9, .65))
-        medidor(1.5, y0 + 4.35, "cresce", p.progresso(), .35, int(x2 - 1.5 + n))
-        if self.aq.config["cidade"]:
-            c, nome = self.aq.clima.atual(), self.aq.config["cidade"]["nome"]
-            linha = tr("%s %d°C, umidade %d%%, vento %d km/h") % ((nome,) + c) if c else nome + tr(": buscando o clima...")
-            if len(linha) > col - 3:
-                linha = linha.replace(tr("umidade"), tr("um.")).replace(" km/h", "")[:int(col) - 3]
-            t.txt(1.5, y0 + 5.55, linha, "#a9c8e2")
-        if self.aq.cpu is not None:
-            t.txt(1.5, y0 + 1.2 * self.plinhas - .45, tr("cpu %d%%  ·  memória %d%%  ·  %d fps")
-                  % (self.aq.cpu * 100, (self.aq.mem or 0) * 100, round(self.fps_real)), cor(.45 - .42 * self.aq.calor, .7, .66))
+        self.zonas = []
+        vista = getattr(self, "vista", "aquario")
+        if vista == "peixe" and self.foco not in self.aq.peixes:
+            vista = self.vista = "aquario"
+        y0 = self.py / self.pui.ch
+        {"aquario": self.info_aquario, "lista": self.info_lista, "peixe": self.info_peixe}[vista](y0)
+        t = self.pui
         if not self.aq.salvou:
             t.txt(1.5, y0 + 1.2 * self.plinhas + 1.1, tr("! não consegui gravar o save"), "#ff6b6b")
         for x, nome, _ in self.BOTOES:
-            t.txt(x, (self.h - self.barra * .55) / t.ch, nome, "#ffe2a8")
+            self.ui.txt(x, (self.h - self.barra * .55) / self.ui.ch, nome, "#ffe2a8")
+
+    def info_aquario(self, y0):
+        t, aq, col = self.pui, self.aq, self.pcol
+        n = len(aq.peixes)
+        y = y0 + .75
+        t.txt(1.5, y, tr("Aquário"), "#f0b84a")
+        resto = tr(" · %d Peixes · ") % n if n != 1 else tr(" · 1 Peixe · ")
+        t.txt(1.5 + len(tr("Aquário")), y, resto, "#cfe6f7")
+        t.txt(1.5 + len(tr("Aquário") + resto), y, "$%d" % aq.moedas, cor(.13, .9, .65))
+        rotulo = tr("[Peixes ▼]")
+        self.botao_painel(col - 1.5 - len(rotulo), y, rotulo, lambda: self.ir_vista("lista"))
+        largura = int(max(4, min(10, col - 22)))
+        lr = max(len(tr("Água")), len(tr("Comida"))) + 2
+        self.medidor(1.5, y + 1.2, tr("Água"), 100 - aq.sujeira, .53, largura, lr=lr)
+        media = sum(p.saciedade for p in aq.peixes) / n if n else 0
+        self.medidor(1.5, y + 2.4, tr("Comida"), media, .1, largura, lr=lr)
+        t.txt(1.5 + lr + largura + 6, y + 2.4, tr("(Média)"), self.APAGADO)
+        # o que esta acontecendo: proxima comida, quem dorme, quem tem fome
+        partes = []
+        horas = aq.horarios_comida()
+        if horas:
+            h = time.localtime()
+            agora = h.tm_hour * 60 + h.tm_min
+            m = min(horas, key=lambda m: (m - agora) % 1440)
+            partes.append((tr("Próxima Comida "), self.APAGADO))
+            partes.append(("%d:%02d" % divmod(m, 60), "#cfe6f7"))
+        dormem = sum(p.dormindo for p in aq.peixes)
+        fome = sum(p.saciedade < 20 for p in aq.peixes)
+        if dormem:
+            partes += [(" · " if partes else "", self.APAGADO), (tr("%d Dormindo") % dormem, "#cfe6f7")]
+        if fome:
+            partes += [(" · " if partes else "", self.APAGADO), (tr("%d Com Fome") % fome, "#ff8f6b")]
+        if not partes:
+            partes = [(tr("Todos Bem") if n else tr("Nenhum Peixe Ainda"), self.APAGADO)]
+        x = 1.5
+        for texto, c in partes:
+            if x + len(texto) > col - 1:
+                break
+            t.txt(x, y + 3.6, texto, c)
+            x += len(texto)
+        linha = 4.8
+        if aq.config["cidade"]:
+            c, nome = aq.clima.atual(), aq.config["cidade"]["nome"]
+            txt = tr("%s %d°C, umidade %d%%, vento %d km/h") % ((nome,) + c) if c else nome + tr(": buscando o clima...")
+            if len(txt) > col - 3:
+                txt = txt.replace(tr("umidade"), tr("um.")).replace(" km/h", "")[:int(col) - 3]
+            t.txt(1.5, y + linha, txt, "#a9c8e2")
+            linha += 1.2
+        if aq.cpu is not None:
+            t.txt(1.5, y + linha, tr("CPU %d%%  ·  Memória %d%%  ·  %d FPS")
+                  % (aq.cpu * 100, (aq.mem or 0) * 100, round(self.fps_real)), cor(.45 - .42 * aq.calor, .7, .66))
+
+    def sinal(self, p):
+        """O que o peixe esta fazendo, em uma carinha."""
+        if p.dormindo:
+            return "zZ"
+        if p.saciedade < 20:
+            return ":o"
+        if p.persegue:
+            return ">:("
+        if p.com:
+            return "♥"
+        return ""
+
+    def info_lista(self, y0):
+        t, aq, col = self.pui, self.aq, self.pcol
+        linhas, colunas, por_pagina = self.linhas_lista()
+        paginas = max(1, math.ceil(len(aq.peixes) / por_pagina))
+        self.pagina = min(getattr(self, "pagina", 0), paginas - 1)
+        y = y0 + .75
+        titulo = tr("Peixes (%d)") % len(aq.peixes)
+        t.txt(1.5, y, titulo, "#f0b84a")
+        if paginas > 1:
+            x = 3 + len(titulo)
+            self.botao_painel(x, y, "◄", lambda: setattr(self, "pagina", (self.pagina - 1) % paginas))
+            t.txt(x + 2, y, "%d/%d" % (self.pagina + 1, paginas), self.APAGADO)
+            self.botao_painel(x + 3 + len("%d/%d" % (self.pagina + 1, paginas)), y, "►",
+                              lambda: setattr(self, "pagina", (self.pagina + 1) % paginas))
+        rotulo = tr("[▲ Fechar]")
+        self.botao_painel(col - 1.5 - len(rotulo), y, rotulo, lambda: self.ir_vista("aquario"))
+        largura = 8 if (col - 2) / colunas >= 23 else 5
+        for k, p in enumerate(aq.peixes[self.pagina * por_pagina:(self.pagina + 1) * por_pagina]):
+            x, yy = 1.5 + (k % colunas) * ((col - 2) / colunas), y + 1.2 * (1 + k // colunas)
+            nome = p.nome[:7]
+            self.botao_painel(x, yy, nome, lambda p=p: self.ir_vista("peixe", p))
+            if p is self.foco:
+                t.txt(x - 1, yy, "›", "#f0b84a")
+            bem = (p.saciedade + p.humor) / 2
+            self.medidor(x + 7, yy, "", bem, .38, largura, pct=False, lr=1)
+            t.txt(x + 9 + largura, yy, self.sinal(p), self.APAGADO)
+
+    def info_peixe(self, y0):
+        t, aq, p, col = self.pui, self.aq, self.foco, self.pcol
+        y = y0 + .75
+        self.botao_painel(1.5, y, "◄", lambda: self.passar_peixe(-1))
+        titulo = " ".join(w[:1].upper() + w[1:] for w in descrever(p, jeito=True, comum=False).split(" "))
+        voltar = tr("[◄ Voltar]")
+        espaco = int(col - 8 - len(voltar))
+        if len(titulo) > espaco:
+            titulo = titulo[:espaco - 1] + "…"
+        t.txt(3.5, y, titulo, cor(p.matiz, .9, .7))
+        self.botao_painel(4.5 + len(titulo), y, "►", lambda: self.passar_peixe(1))
+        self.botao_painel(col - 1.5 - len(voltar), y, voltar, lambda: self.ir_vista("lista"))
+        dias = int((time.time() - p.nasceu) // 86400)
+        idade = (tr("%d Dia") if dias == 1 else tr("%d Dias")) % dias
+        amigo, terr = aq.melhor_amigo(p), aq.territorio_de(p)
+        confia = tr("Alta" if p.confianca >= 65 else "Baixa" if p.confianca < 30 else "Média")
+        lr1 = max(len(tr(x)) for x in ("Comida", "Crescimento", "Melhor Amigo", "Idade")) + 1
+        lr2 = max(len(tr(x)) for x in ("Humor", "Confiança", "Território")) + 1
+        duas = col >= lr1 + 14 + lr2 + 12
+        larg = int(max(4, min(8, (col - lr1 - lr2 - 16) / 2 if duas else col - lr1 - 8)))
+        x2 = 1.5 + lr1 + larg + 7
+        campos_esq = [("Comida", p.saciedade, .1), ("Crescimento", p.progresso(), .35),
+                      ("Melhor Amigo", amigo.nome if amigo else "—", None), ("Idade", idade, None)]
+        campos_dir = [("Humor", p.humor, .9), ("Confiança", confia, None),
+                      ("Território", ENFEITES[terr][0] if terr else "—", None)]
+        if not duas:                          # aquario estreito: uma coluna so
+            campos_esq, campos_dir = campos_esq[:2] + campos_dir[:1] + campos_esq[2:], []
+        for coluna, x, lr, campos in ((0, 1.5, lr1, campos_esq), (1, x2, lr2, campos_dir)):
+            for i, (rot, v, matiz) in enumerate(campos[:4]):
+                yy = y + 1.2 * (i + 1)
+                if isinstance(v, (int, float)):
+                    self.medidor(x, yy, tr(rot), v, matiz, larg, lr=lr)
+                else:
+                    t.txt(x, yy, tr(rot), self.APAGADO)
+                    t.txt(x + lr, yy, str(v), "#cfe6f7")
+
+    def ajustar_tamanho_painel(self, e):
+        """Ctrl + roda do mouse sobre o painel muda o tamanho dele."""
+        if not self.no_painel(e):
+            return
+        opcoes = [.85, 1.0, 1.2, 1.4]
+        atual = min(opcoes, key=lambda v: abs(v - self.aq.config["painel_tam"]))
+        i = limitar(opcoes.index(atual) + (1 if e.delta > 0 else -1), 0, len(opcoes) - 1)
+        self.mudar("painel_tam", opcoes[int(i)])
 
     def sair(self):
         self.aq.salvar()
@@ -5044,6 +5235,16 @@ EN.update({
     "Iniciar com o Windows": "Start with Windows", "Esconder (volta pelo ícone perto do relógio)":
         "Hide (bring it back from the icon by the clock)",
     "Zoom do desenho": "Drawing zoom", "Pequeno": "Small", "Médio": "Medium", "Grande": "Large", "Enorme": "Huge",
+    "Tamanho do painel": "Panel size", "Muito grande": "Very large",
+    "Dica: Ctrl + roda do mouse sobre o painel": "Tip: Ctrl + mouse wheel over the panel",
+    "Aquário": "Aquarium", " · %d Peixes · ": " · %d Fish · ", " · 1 Peixe · ": " · 1 Fish · ",
+    "[Peixes ▼]": "[Fish ▼]", "[▲ Fechar]": "[▲ Close]", "[◄ Voltar]": "[◄ Back]",
+    "Água": "Water", "Comida": "Food", "(Média)": "(Average)", "Próxima Comida ": "Next Feeding ",
+    "%d Dormindo": "%d Sleeping", "%d Com Fome": "%d Hungry", "Todos Bem": "All Good",
+    "Nenhum Peixe Ainda": "No Fish Yet", "CPU %d%%  ·  Memória %d%%  ·  %d FPS": "CPU %d%%  ·  Memory %d%%  ·  %d FPS",
+    "Peixes (%d)": "Fish (%d)", "%d Dia": "%d Day", "%d Dias": "%d Days",
+    "Humor": "Mood", "Crescimento": "Growth", "Confiança": "Trust", "Melhor Amigo": "Best Friend",
+    "Território": "Territory", "Idade": "Age", "Alta": "High", "Baixa": "Low", "Média": "Medium",
     "Fluidez": "Smoothness", "Suave, 60 fps (PC folgado)": "Smooth, 60 fps (idle PC)", "Leve, 30 fps": "Light, 30 fps",
     " (PC ocupado, usando 30)": " (PC busy, using 30)", "Lembretes": "Reminders", "Novo lembrete...": "New reminder...",
     "Apagar": "Delete", "Comida automática": "Automatic feeding", "Outro horário...": "Another time...",

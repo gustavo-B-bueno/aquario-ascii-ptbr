@@ -33,7 +33,7 @@ This guide describes every feature of the aquarium: what happens, when it happen
 | Open the menu | Right-click, `[menu]` or Ctrl+Alt+M |
 | Hide and show | Icon next to the Windows clock, or Ctrl+Alt+H |
 
-The panel, shown on hover, has the fish in focus (name, species, stage and personality), bars for food, mood, water and growth, your coins, and a line with CPU, memory and frames per second. Values under 25% turn red.
+The panel, shown on hover, has the aquarium summary: number of fish, coins, water, average food, next feeding, how many are sleeping or hungry, and CPU, memory and frames per second. **[Fish ▼]** opens the fish list, with a well-being bar and what each one is doing (zZ, :o, ♥, >:( ). Clicking a name opens that fish's own view, pinned: food, mood, growth, trust, best friend, territory and age, with ◄ ► to switch fish. Values under 25% turn red. Change the panel size in Settings → Panel size, or with Ctrl + mouse wheel over it.
 
 ## The menu
 
@@ -49,7 +49,7 @@ The menu stays open after you tick an option, so you can change several things i
 
 ## The fish
 
-Up to **8 fish**, of 7 species:
+Up to **12 fish**, of 7 species:
 
 | Species | Price | Special |
 | --- | --- | --- |

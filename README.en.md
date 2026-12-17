@@ -60,7 +60,7 @@ The full guide, with every feature explained, is in **[docs/FEATURES.md](docs/FE
 
 **Fish**
 
-- Up to 8 fish of 7 species: little fish, clownfish, pleco, pufferfish, seahorse, jellyfish and swordfish
+- Up to 12 fish of 7 species: little fish, clownfish, pleco, pufferfish, seahorse, jellyfish and swordfish
 - They grow through 6 stages, sleep at night, follow the mouse and chew when they eat
 - Each one has a personality: curious, shy, greedy, playful or lazy
 - Two happy adults lay an egg. The baby blends its parents' colors and inherits one parent's species and personality. Sometimes a legendary fish is born

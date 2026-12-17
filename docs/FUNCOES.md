@@ -33,7 +33,7 @@ Este guia descreve cada função do aquário: o que acontece, quando acontece e 
 | Abrir o menu | Botão direito, `[menu]` ou Ctrl+Alt+M |
 | Esconder e mostrar | Ícone perto do relógio do Windows, ou Ctrl+Alt+H |
 
-O painel, que aparece ao passar o mouse, mostra o peixe em foco (nome, espécie, fase e jeito), as barras de comida, humor, água e crescimento, as moedas e uma linha com CPU, memória e quadros por segundo. Valores abaixo de 25% ficam em vermelho.
+O painel, que aparece ao passar o mouse, mostra o resumo do aquário: número de peixes, moedas, água, comida média, próxima comida, quantos dormem ou estão com fome, e CPU, memória e quadros por segundo. **[Peixes ▼]** abre a lista de peixes, com uma barra de bem-estar e o que cada um está fazendo (zZ, :o, ♥, >:( ). Clicando num nome, abre a vista daquele peixe, fixa: comida, humor, crescimento, confiança, melhor amigo, território e idade, com ◄ ► para trocar de peixe. Valores abaixo de 25% ficam em vermelho. O tamanho do painel muda em Ajustes → Tamanho do painel, ou com Ctrl + roda do mouse sobre ele.
 
 ## O menu
 
@@ -49,7 +49,7 @@ O menu continua aberto depois de você marcar uma opção, para dar para mudar v
 
 ## Os peixes
 
-Até **8 peixes**, de 7 espécies:
+Até **12 peixes**, de 7 espécies:
 
 | Espécie | Preço | Particularidade |
 | --- | --- | --- |

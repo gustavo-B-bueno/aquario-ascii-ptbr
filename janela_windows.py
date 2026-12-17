@@ -149,6 +149,30 @@ def letras():
     return j.nitidas, len(cores)
 
 
+def painel():
+    """As tres vistas do painel, o clique nos botoes dele e o tamanho com Ctrl + roda."""
+    j.mouse_dentro = (True, True, False)
+    vistas = []
+    for v in ("aquario", "lista", "peixe"):
+        j.ir_vista(v, j.aq.peixes[0] if v == "peixe" else None)
+        j.quadro()
+        j.raiz.update()
+        vistas.append((v, j.plinhas, len(j.zonas)))
+    j.ir_vista("aquario")
+    j.quadro()
+    x0, x1, y, _ = j.zonas[0]
+    ev = type("E", (), {"x": (x0 + 1) * j.pui.cw, "y": y * j.pui.ch, "delta": 120})()
+    j.clicar_painel(ev)
+    if j.vista != "lista":
+        falhas.append("o botao [Peixes] nao abriu a lista")
+    antes = j.pui.px
+    j.ajustar_tamanho_painel(ev)
+    if j.aq.config["painel_tam"] <= 1.0:
+        falhas.append("Ctrl + roda nao mudou o tamanho do painel")
+    j.mudar("painel_tam", 1.0)
+    return vistas, antes, j.pui.px
+
+
 def terminar():
     quadros = list(Path(aq.pasta_imagens()).glob("*.gif"))
     resultado["gif_salvo"] = [q.stat().st_size for q in quadros]
@@ -175,6 +199,7 @@ j.raiz.after(2500, testar)
 j.raiz.after(7000, lambda: medir("menu", menu))
 j.raiz.after(7800, lambda: medir("foto_menu", foto_menu))
 j.raiz.after(8400, lambda: medir("letras", letras))
+j.raiz.after(8700, lambda: medir("painel", painel))
 j.raiz.after(9000, terminar)
 j.raiz.mainloop()
 print(json.dumps(resultado, indent=2, ensure_ascii=False))
