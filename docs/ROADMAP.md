@@ -31,10 +31,10 @@ Mais formas de ganhar, para não depender só do foco. Meta: quem cuida do aquá
 
 ## Etapa A: rápidas (★)
 
-- [ ] **2.2 Comida preferida.** Cada peixe prefere flocos ou camarão. Comer a preferida rende mais humor. Aparece no menu Peixes.
-- [ ] **2.3 Velhice.** Depois de uns 60 dias de vida, o peixe fica um pouco mais lento e calmo, e as cores, um pouco mais suaves. Nunca morre.
-- [ ] **3.2 Cardume migrando.** De vez em quando, um cardume de peixinhos minúsculos (`>` `>` `>`) atravessa o aquário, e os seus peixes param para olhar.
-- [ ] **3.3 Tesouro ao limpar.** Ao limpar o aquário, há uma chance pequena de aparecer uma moeda antiga ou uma concha rara, que vai para a Coleção e também rende moedas.
+- [x] **2.2 Comida preferida.** Cada peixe prefere flocos ou camarão. Comer a preferida rende mais humor. Aparece no menu Peixes.
+- [x] **2.3 Velhice.** Depois de uns 60 dias de vida, o peixe fica um pouco mais lento e calmo, e as cores, um pouco mais suaves. Nunca morre.
+- [x] **3.2 Cardume migrando.** De vez em quando, um cardume de peixinhos minúsculos (`>` `>` `>`) atravessa o aquário, e os seus peixes param para olhar.
+- [x] **3.3 Tesouro ao limpar.** Ao limpar o aquário, há uma chance pequena de aparecer uma moeda antiga ou uma concha rara, que vai para a Coleção e também rende moedas.
 
 ## Novas espécies
 
@@ -105,6 +105,7 @@ Ideias discutidas e deixadas de lado, para não serem esquecidas:
 - **Bloco 1, sono (1.7.0):** passar o mouse não acorda, acordar aos poucos ou de susto, cantinho para dormir e carinhas em ASCII.
 - **Bloco 2, relações (1.8.0):** amizades, território, ciúme, pais e filhotes.
 - **Bloco 3, mouse (1.9.0):** confiança, e reações ao mouse parado, devagar e sacudido.
+- **Etapa A (1.13.0):** comida preferida, velhice, cardume migrando e tesouro ao limpar.
 - **Moedas (1.12.0):** visita diária, missões do dia, gorjeta, moedas afundando, visitantes generosos e moedas ao crescer e nascer. A aposta espera a pista de corrida.
 - **Painel e capacidade (1.11.0):** painel com resumo do aquário, lista de peixes e vista fixa de cada peixe; tamanho ajustável; até 12 peixes.
 - **Bloco 4, rotina (1.10.0):** horário de comida aprendido, exploração de manhã, cochilo à tarde e agitação à noite.

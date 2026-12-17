@@ -25,7 +25,7 @@ import zlib
 from functools import lru_cache
 from pathlib import Path
 
-VERSAO = "1.12.0"                  # suba a cada envio ao GitHub: e o que o atualizador compara
+VERSAO = "1.13.0"                  # suba a cada envio ao GitHub: e o que o atualizador compara
 REPOSITORIO = "gustavo-B-bueno/aquario-ascii-ptbr"
 
 # ----------------------------------------------------------------- idioma
@@ -296,6 +296,11 @@ MISSOES = {
 }
 BONUS_MISSOES, TETO_GORJETA = 10, 20
 
+# tesouros que podem aparecer ao limpar: nome, moedas, desenho
+TESOUROS = {"moeda_antiga": ("Moeda antiga", 15, "¤"), "concha": ("Concha rara", 10, "@"),
+            "dente": ("Dente de tubarão", 12, "v")}
+CHANCE_TESOURO = .15
+
 # nome, matiz, velocidade, onde nada, linhas acima da agua, quadros (virados para a direita)
 VISITANTES = {
     "polvo": ("Polvo", .83, 2.2, "meio", 0, [
@@ -354,6 +359,17 @@ VISITANTES = {
         r"  ~~~\ .-------.   ",
         r" ~~~~~( o        `>",
         r"  ~~~/ `-------'   "]]),
+    "migracao": ("Cardume migrando", .5, 4.2, "meio", 0, [[
+        r" >  >   >  >   >  >  >   > ",
+        r"   >  >  >   >  >   >  >   ",
+        r" >   >  >  >   >  >   >  > ",
+        r"   >  >   >  >  >   >  >   ",
+        r" >  >  >   >  >   >  >  >  "], [
+        r"  >  >   >  >   >  >  >  > ",
+        r" >  >  >   >  >   >  >   > ",
+        r"  >   >  >  >   >  >   >   ",
+        r" >  >   >  >  >   >  >  >  ",
+        r"  >  >  >   >  >   >  >  > "]]),
     "sardinhas": ("Sardinhas", .56, 6.0, "meio", 0, [[
         r"   ><>    ><>   ><>     ",
         r" ><>   ><>   ><>    ><> ",
@@ -488,6 +504,8 @@ class Peixe:
         self.pais = str(d.get("pais") or "")[:40]
         pid = d.get("pais_id")
         self.pais_id = [x for x in pid if isinstance(x, str)][:2] if isinstance(pid, list) else []
+        self.prefere = d.get("prefere") if d.get("prefere") in ("flocos", "camarao") else random.choice(
+            ("flocos", "flocos", "camarao"))      # comida preferida: rende mais humor
         # confianca no dono: decide quem chega perto do mouse e quem foge dele
         self.confianca = _numero(d.get("confianca"), 35 if self.jeito == "timido" else 50, 0, 100)
         self.ult_carinho = _numero(d.get("ult_carinho"), time.time(), 0, 1e11)
@@ -518,7 +536,7 @@ class Peixe:
     def dados(self):
         return {k: getattr(self, k) for k in
                 ("id", "nome", "especie", "jeito", "matiz", "corpo", "xp", "saciedade", "humor", "ajuste", "nasceu",
-                 "lendario", "pais", "pais_id", "amigos", "confianca", "ult_carinho")}
+                 "lendario", "pais", "pais_id", "amigos", "confianca", "ult_carinho", "prefere")}
 
     @property
     def fase(self):
@@ -540,6 +558,10 @@ class Peixe:
         if terminal:                  # no terminal a letra nao cresce, o corpo sim
             n = limitar(n + round((self.ajuste - 1) * 5), 0, 8)
         return arte_peixe(self.especie, self.corpo, n, self.inflado > 0, self.quadro)
+
+    def velhice(self):
+        """0 ate os 60 dias de vida; cresce ate 1 aos 120. Mais lento, calmo e de cor suave."""
+        return limitar((time.time() - self.nasceu) / 86400 / 60 - 1, 0, 1)
 
     def meio(self, terminal=False):
         """Metade do comprimento."""
@@ -1325,6 +1347,8 @@ class Aquario:
         self.refeicoes = ([x for x in rf if isinstance(x, list) and len(x) == 3
                            and all(isinstance(v, (int, float)) for v in x)][-40:] if isinstance(rf, list) else [])
         self.ultimo_ovo = _numero(e.get("ultimo_ovo"), 0, 0, 1e11)
+        te = e.get("tesouros") if isinstance(e.get("tesouros"), dict) else {}
+        self.tesouros = {k: int(_numero(v, 0, 0, 1e6)) for k, v in te.items() if k in TESOUROS}
         di = e.get("diario") if isinstance(e.get("diario"), dict) else {}
         ms = di.get("missoes") if isinstance(di.get("missoes"), list) else []
         self.diario = {
@@ -1356,7 +1380,7 @@ class Aquario:
                        "vistos": sorted(self.vistos), "temas": sorted(self.temas),
                        "enfeites": self.enfeites, "brinquedos": self.brinquedos, "historico": self.historico, "sujeira": self.sujeira, "mato": self.mato,
                        "coruja": self.coruja, "ultimo_ovo": self.ultimo_ovo, "ovo": self.ovo,
-                       "refeicoes": self.refeicoes, "diario": self.diario}})
+                       "refeicoes": self.refeicoes, "diario": self.diario, "tesouros": self.tesouros}})
 
     def passar_tempo(self):
         agora = time.time()
@@ -1527,6 +1551,9 @@ class Aquario:
     def social(self, p, meio):
         """Para onde a vida social leva este peixe agora (ou None)."""
         t = self.t
+        v = self.visita
+        if v and v["tipo"] in ("migracao", "sardinhas") and abs(v["x"] - p.x) < 30:
+            return (p.x - math.copysign(.3, v["x"] - p.x), p.y), .6   # para e fica olhando o cardume passar
         espera = self.esperando_comida()
         if espera is not None and p.especie not in ("cascudo",):   # sabem que a comida vem ai
             i = self.peixes.index(p)
@@ -1690,6 +1717,17 @@ class Aquario:
             d["gorjeta"] += n
             self.moedas += n
             self.avisar(tr("Gorjeta dos peixes felizes: +%d") % n)
+
+    def achar_tesouro(self):
+        k = random.choice(list(TESOUROS))
+        nome, valor, desenho = TESOUROS[k]
+        self.tesouros[k] = self.tesouros.get(k, 0) + 1
+        x = random.uniform(4, LARGURA - 4)
+        for _ in range(8):
+            self.efeito(x, CHAO - 1, random.choice("*+·"), .14, random.uniform(-3, 3), random.uniform(-3, 0), 1.0)
+        self.efeito(x, CHAO - 1.2, desenho, .13, 0, -1.2, 2.5)
+        self.moedas += valor
+        self.avisar(tr("Achou: %s! +%d moedas") % (tr(nome), valor))
 
     def soltar_moeda(self, x, y=None):
         if len(self.moedas_agua) < 4:
@@ -2202,6 +2240,8 @@ class Aquario:
                 self.esponja = None
                 self.contas["limpezas"] += 1
                 self.ganhar(3 if self.sujeira >= 40 else 0)
+                if self.sujeira >= 20 and random.random() < CHANCE_TESOURO:
+                    self.achar_tesouro()
                 self.sujeira = 0.0
                 self.salvar()
         if self.t - self.ult_save > 30:
@@ -2486,6 +2526,7 @@ class Aquario:
         if esp == "medusa":                   # sobe em impulsos
             alvo = (alvo[0], alvo[1] - 2.5 * math.sin(self.t * 1.6 + p.matiz * 9))
         vel *= ESPECIES[esp][3] if not perigo else 1
+        vel *= 1 - .3 * p.velhice()           # idosos nadam mais devagar
         dx, dy = alvo[0] - p.x, (alvo[1] - p.y) * 2
         dist = math.hypot(dx, dy) or 1
         vel *= min(1, dist / 3)
@@ -2553,7 +2594,8 @@ class Aquario:
                 antes = p.fase
                 camarao = c.get("camarao", False)
                 p.saciedade = min(100, p.saciedade + SACIEDADE_POR_FLOCO * (2 if camarao else 1))
-                p.humor = min(100, p.humor + (10 if camarao else 3))
+                gosta = p.prefere == ("camarao" if camarao else "flocos")
+                p.humor = min(100, p.humor + (10 if camarao else 3) * (2 if gosta else 1))
                 p.xp += XP_POR_FLOCO * (6 if camarao else 1)
                 if camarao:
                     p.ult_som = -9.0          # o "yum" sempre aparece
@@ -2563,9 +2605,9 @@ class Aquario:
                 if c.get("manual"):                       # comeu o que voce deu
                     self.confiar(p, .4)
                 boca = p.x + math.copysign(p.meio(self.terminal), c["x"] - p.x)   # a comida esta do lado da boca
-                if camarao:
-                    self.emote(p, ":P", .02, sempre=True)
-                else:                         # migalhas saindo da boca
+                if camarao or (gosta and random.random() < .25):   # a preferida: :P
+                    self.emote(p, ":P", .02, sempre=camarao)
+                if not camarao:               # migalhas saindo da boca
                     for _ in range(random.randint(1, 2)):
                         self.efeito(boca + p.lado * .3, p.y - .2, random.choice(".:."), .11,
                                     p.lado * random.uniform(.5, 1.5), random.uniform(-.6, .4), random.uniform(.4, .7))
@@ -2921,7 +2963,7 @@ class Aquario:
         giro = 1 if medusa else max(.35, abs(p.lado))
         passo = (1.0 if self.terminal else p.tam) * giro
         desce = 1.0 if self.terminal else p.tam * .95
-        sat = .35 + .65 * min(1, p.saciedade / 35)      # com fome, a cor desbota
+        sat = (.35 + .65 * min(1, p.saciedade / 35)) * (1 - .4 * p.velhice())   # fome e idade desbotam
         # espreguicando ao acordar: o corpo treme rapido por um instante
         tremor = .12 * math.sin(self.t * 48) if p.acordando > 1.0 else 0.0
         olho = ("-" if p.dormindo or p.pisca < 0 else self.olho_acordando(p) if p.acordando > 0
@@ -4067,6 +4109,11 @@ class Janela:
                  "ovni": "muito raro", "submarino": "raro", "monstro": "raro"}
         for k, v in VISITANTES.items():
             caixa(c, v[0] if k in aq.vistos else "???" + (", " + tr(dicas[k]) if k in dicas else ""), k in aq.vistos, None)
+        c = grupo(g, tr("Tesouros   %d de %d") % (len(aq.tesouros), len(TESOUROS)))
+        for k, (nome, valor, desenho) in TESOUROS.items():
+            n = aq.tesouros.get(k, 0)
+            caixa(c, (desenho + "  " + tr(nome) + ("  x%d" % n if n > 1 else "")) if n
+                  else tr("???: aparece ao limpar o aquário"), bool(n), None)
         c = grupo(g, tr("Conquistas   %d de %d") % (len(aq.conquistas), len(CONQUISTAS)))
         for k, (nome, desc, secreta, _) in CONQUISTAS.items():
             tem = k in aq.conquistas
@@ -5098,20 +5145,21 @@ class Janela:
         self.botao_painel(4.5 + len(titulo), y, "►", lambda: self.passar_peixe(1))
         self.botao_painel(col - 1.5 - len(voltar), y, voltar, lambda: self.ir_vista("lista"))
         dias = int((time.time() - p.nasceu) // 86400)
-        idade = (tr("%d Dia") if dias == 1 else tr("%d Dias")) % dias
+        idade = (tr("%d Dia") if dias == 1 else tr("%d Dias")) % dias + (tr(" (Idoso)") if p.velhice() > 0 else "")
         amigo, terr = aq.melhor_amigo(p), aq.territorio_de(p)
         confia = tr("Alta" if p.confianca >= 65 else "Baixa" if p.confianca < 30 else "Média")
         lr1 = max(len(tr(x)) for x in ("Comida", "Crescimento", "Melhor Amigo", "Idade")) + 1
-        lr2 = max(len(tr(x)) for x in ("Humor", "Confiança", "Território")) + 1
+        lr2 = max(len(tr(x)) for x in ("Humor", "Confiança", "Território", "Prefere")) + 1
         duas = col >= lr1 + 14 + lr2 + 12
         larg = int(max(4, min(8, (col - lr1 - lr2 - 16) / 2 if duas else col - lr1 - 8)))
         x2 = 1.5 + lr1 + larg + 7
         campos_esq = [("Comida", p.saciedade, .1), ("Crescimento", p.progresso(), .35),
                       ("Melhor Amigo", amigo.nome if amigo else "—", None), ("Idade", idade, None)]
         campos_dir = [("Humor", p.humor, .9), ("Confiança", confia, None),
-                      ("Território", ENFEITES[terr][0] if terr else "—", None)]
+                      ("Território", ENFEITES[terr][0] if terr else "—", None),
+                      ("Prefere", tr("Camarão" if p.prefere == "camarao" else "Flocos"), None)]
         if not duas:                          # aquario estreito: uma coluna so
-            campos_esq, campos_dir = campos_esq[:2] + campos_dir[:1] + campos_esq[2:], []
+            campos_esq, campos_dir = campos_esq[:2] + campos_dir[:1] + campos_esq[2:] + campos_dir[3:], []
         for coluna, x, lr, campos in ((0, 1.5, lr1, campos_esq), (1, x2, lr2, campos_dir)):
             for i, (rot, v, matiz) in enumerate(campos[:4]):
                 yy = y + 1.2 * (i + 1)
@@ -5404,6 +5452,10 @@ EN.update({
     "Alimente no horário de sempre": "Feed at the usual time", "Alimente os peixes 3 vezes": "Feed the fish 3 times",
     "Limpe o aquário": "Clean the tank", "Pode as algas": "Trim the plants", "Faça uma sessão de foco": "Do a focus session",
     "Pegue uma moeda afundando": "Catch a sinking coin", "Leve um peixe para passear": "Take a fish for a ride",
+    "Tesouros   %d de %d": "Treasures   %d of %d", "???: aparece ao limpar o aquário": "???: shows up when you clean the tank",
+    "Moeda antiga": "Old coin", "Concha rara": "Rare shell", "Dente de tubarão": "Shark tooth",
+    "Achou: %s! +%d moedas": "Found: %s! +%d coins", "Cardume migrando": "Migrating school",
+    "Prefere": "Likes", "Flocos": "Flakes", " (Idoso)": " (Elder)",
     "Tamanho do painel": "Panel size", "Muito grande": "Very large",
     "Dica: Ctrl + roda do mouse sobre o painel": "Tip: Ctrl + mouse wheel over the panel",
     "Aquário": "Aquarium", " · %d Peixes · ": " · %d Fish · ", " · 1 Peixe · ": " · 1 Fish · ",

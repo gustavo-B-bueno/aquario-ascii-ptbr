@@ -91,6 +91,7 @@ class Cuidados(Base):
         self.assertAlmostEqual(b.peixes[0].saciedade, 30, delta=.5)
         self.assertGreater(b.sujeira, 5)
 
+    @mock.patch.object(aq, "CHANCE_TESOURO", 0)    # o tesouro e sorte: fora desta conta
     def test_limpar_e_podar(self):
         self.a.sujeira = self.a.mato = 80
         antes = self.a.moedas
@@ -274,6 +275,22 @@ class Vida(Base):
         self.assertTrue(p.dormindo)
         self.rodar(4)
         self.assertFalse(p.dormindo)
+
+    def test_etapa_a(self):
+        a = self.a
+        p = aq.Peixe({"nome": "Vovo", "prefere": "camarao", "nasceu": time.time() - 100 * 86400})
+        self.assertAlmostEqual(p.velhice(), 100 / 60 - 1, places=2)     # idoso
+        self.assertEqual(aq.Peixe(p.dados()).prefere, "camarao")
+        self.assertEqual(aq.Peixe({"nome": "Novo"}).velhice(), 0)
+        with mock.patch.object(aq, "CHANCE_TESOURO", 1):               # tesouro ao limpar
+            a.sujeira, antes = 50, a.moedas
+            a.limpar()
+            self.rodar(4)
+            self.assertEqual(sum(a.tesouros.values()), 1)
+            self.assertGreater(a.moedas, antes + 3)
+        a.salvar()
+        self.assertEqual(aq.Aquario().tesouros, a.tesouros)
+        self.assertIn("migracao", aq.VISITANTES)
 
     def test_moedas_do_dia(self):
         a, d = self.a, self.a.diario

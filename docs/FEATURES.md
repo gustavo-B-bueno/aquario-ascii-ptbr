@@ -73,6 +73,10 @@ Up to **12 fish**, of 7 species:
 | Playful | loves the ball, the ring and tag |
 | Lazy | swims slower, falls asleep sooner, wakes up last and naps in the afternoon |
 
+**Favorite food:** each fish prefers flakes or shrimp (shown in its panel view). Eating its favorite gives double mood and sometimes a `:P`.
+
+**Old age:** after 60 days of life, a fish slowly becomes an elder: it swims up to 30% slower and its colors get softer. It never dies.
+
 **Family:** two happy adults can lay an egg (or you can make a couple in the Shop). The baby mixes its parents' colors and inherits the species and personality of one of them. Sometimes a **legendary** fish is born. The family tree is in Collection.
 
 **Games:** tag among the most agile fish, plus the ball and the diving ring (bought in the Shop).
@@ -156,7 +160,7 @@ Sleeping fish and jellyfish ignore the mouse, and nobody reacts to it at night.
 
 ## Visitors
 
-18 visitors drop by now and then: octopus, shark, whale, dolphin, ducks, ship, turtle, stingray, squid (squirts ink), sardines, diver, message in a bottle, anglerfish, submarine, lake monster, UFO, sleigh (December only) and ghost ship (October only). Some are rare, and the anglerfish only shows up at night.
+19 visitors drop by now and then: migrating school (your fish stop to watch, as with the sardines), octopus, shark, whale, dolphin, ducks, ship, turtle, stingray, squid (squirts ink), sardines, diver, message in a bottle, anglerfish, submarine, lake monster, UFO, sleigh (December only) and ghost ship (October only). Some are rare, and the anglerfish only shows up at night.
 
 - **Bait** ($10, in the Shop) calls a visitor sooner.
 - The **bottle** can be opened: it brings a note and $15.
@@ -167,6 +171,7 @@ Sleeping fish and jellyfish ignore the mouse, and nobody reacts to it at night.
 
 - **Hunger, dirt and algae** keep growing even with the program closed. Fish never die: hungry or in dirty water, they just get sad.
 - **Clean and trim** show up at the top of the menu when there is something to clean or trim. From 40% dirt or algae, they pay $3.
+- **Treasures:** when cleaning the tank (with at least 20% dirt), there's a 15% chance to find an old coin ($15), a rare shell ($10) or a shark tooth ($12). They go to Collection → Treasures.
 - **Automatic food:** in Settings, at the times you choose.
 - **Shrimp** ($5): a special treat fish love.
 - **Daily visit:** opening the aquarium once a day pays $5, growing with each day in a row, up to $15 on day 7.

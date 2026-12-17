@@ -73,6 +73,10 @@ Até **12 peixes**, de 7 espécies:
 | Brincalhão | gosta da bolinha, do anel e do pega-pega |
 | Preguiçoso | nada mais devagar, dorme mais cedo, acorda por último e cochila à tarde |
 
+**Comida preferida:** cada peixe prefere flocos ou camarão (aparece na vista dele no painel). Comer a preferida rende o dobro de humor e, às vezes, um `:P`.
+
+**Velhice:** depois de 60 dias de vida, o peixe vai ficando idoso: nada até 30% mais devagar e as cores ficam mais suaves. Ele nunca morre.
+
 **Família:** dois adultos felizes podem botar um ovo (ou você pode formar um casal na Loja). O filhote mistura as cores dos pais e herda a espécie e o jeito de um deles. Às vezes nasce um **lendário**. A árvore da família fica em Coleção.
 
 **Brincadeiras:** pega-pega entre os mais ágeis, bolinha e anel de mergulho (comprados na Loja).
@@ -156,7 +160,7 @@ Peixes dormindo e a água-viva ignoram o mouse, e à noite ninguém reage a ele.
 
 ## Visitantes
 
-18 visitantes passam de vez em quando: polvo, tubarão, baleia, golfinho, patos, navio, tartaruga, arraia, lula (solta tinta), sardinhas, mergulhador, garrafa com mensagem, peixe-lanterna, submarino, monstro do lago, OVNI, trenó (em dezembro) e barco fantasma (em outubro). Alguns são raros, e o peixe-lanterna só aparece à noite.
+19 visitantes passam de vez em quando: cardume migrando (os seus peixes param para olhar, como com as sardinhas), polvo, tubarão, baleia, golfinho, patos, navio, tartaruga, arraia, lula (solta tinta), sardinhas, mergulhador, garrafa com mensagem, peixe-lanterna, submarino, monstro do lago, OVNI, trenó (em dezembro) e barco fantasma (em outubro). Alguns são raros, e o peixe-lanterna só aparece à noite.
 
 - A **isca** ($10, na Loja) chama um visitante mais cedo.
 - A **garrafa** pode ser aberta: traz um recado e $15.
@@ -167,6 +171,7 @@ Peixes dormindo e a água-viva ignoram o mouse, e à noite ninguém reage a ele.
 
 - **Fome, sujeira e algas** avançam mesmo com o programa fechado. Os peixes nunca morrem: com fome ou na água suja, só ficam tristes.
 - **Limpar e podar** aparecem no topo do menu quando há o que limpar ou podar. A partir de 40% de sujeira ou de algas, rendem $3.
+- **Tesouros:** ao limpar o aquário (com pelo menos 20% de sujeira), há 15% de chance de achar uma moeda antiga ($15), uma concha rara ($10) ou um dente de tubarão ($12). Ficam em Coleção → Tesouros.
 - **Comida automática:** em Ajustes, nos horários que você escolher.
 - **Camarão** ($5): uma comida especial que os peixes adoram.
 - **Visita diária:** abrir o aquário uma vez por dia rende $5, e cada dia seguido aumenta, até $15 no 7º dia.
