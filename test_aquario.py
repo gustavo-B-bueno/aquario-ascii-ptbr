@@ -29,6 +29,7 @@ class Base(unittest.TestCase):
         random.seed(1)
         shutil.rmtree(aq.PASTA, ignore_errors=True)
         self.a = aq.Aquario()
+        self.a.diario["dia"] = self.a.hoje()  # a visita diaria nao entra nas contas dos outros testes
 
     def rodar(self, segundos):
         for _ in range(int(segundos * 30)):
@@ -273,6 +274,37 @@ class Vida(Base):
         self.assertTrue(p.dormindo)
         self.rodar(4)
         self.assertFalse(p.dormindo)
+
+    def test_moedas_do_dia(self):
+        a, d = self.a, self.a.diario
+        a.peixes = [aq.Peixe({"nome": "A", "xp": 300, "humor": 90}), aq.Peixe({"nome": "B", "xp": 300, "humor": 30})]
+        d["dia"], d["seq"] = a.hoje() - 1, 3     # ontem tambem abriu: quarto dia seguido
+        antes = a.moedas
+        a.cuidar_do_dia()
+        self.assertEqual(d["seq"], 4)
+        self.assertEqual(a.moedas, antes + 10)  # 5 + 3 dias a mais
+        self.assertEqual(len(d["missoes"]), 3)
+        # missoes: forca tres conhecidas e cumpre
+        d["missoes"] = [["carinho_todos", 0, False], ["passeio", 0, False], ["camarao", a.contas["camaroes"], False]]
+        a.moedas = 100
+        for p in a.peixes:
+            a.carinho(p)
+        a.marcar_feito("passeio")
+        a.dar_camarao()
+        a.cuidar_do_dia()
+        self.assertTrue(all(m[2] for m in d["missoes"]) and d["bonus"])
+        self.assertEqual(a.moedas, 100 - aq.PRECO_CAMARAO + 10 + 5 + 8 + aq.BONUS_MISSOES)
+        # gorjeta: uma hora aberto, so o peixe feliz paga
+        antes = a.moedas
+        a.gorjeta(3600)
+        self.assertEqual(a.moedas, antes + 1)
+        # moeda afundando: clicar pega
+        a.soltar_moeda(20, 5)
+        antes = a.moedas
+        self.assertTrue(a.pegar_moeda(20.5, 5.2))
+        self.assertEqual(a.moedas, antes + 3)
+        a.salvar()
+        self.assertEqual(aq.Aquario().diario["seq"], 4)   # tudo isso fica salvo
 
     def test_clique_acorda_quem_esta_perto(self):
         self.dormir_todos()

@@ -169,10 +169,19 @@ Sleeping fish and jellyfish ignore the mouse, and nobody reacts to it at night.
 - **Clean and trim** show up at the top of the menu when there is something to clean or trim. From 40% dirt or algae, they pay $3.
 - **Automatic food:** in Settings, at the times you choose.
 - **Shrimp** ($5): a special treat fish love.
+- **Daily visit:** opening the aquarium once a day pays $5, growing with each day in a row, up to $15 on day 7.
+- **Daily missions:** three random tasks a day, like petting every fish, giving a shrimp, feeding at the usual time, cleaning, trimming, a focus session, catching a sinking coin or taking a fish for a ride. Each pays $5 to $10, and all three give $10 more. They live in the **Daily missions** menu, with your days in a row and today's tips.
+- **Tips:** every hour the aquarium is open, each fish with mood above 70 leaves $1 (up to $20 a day).
+- **Sinking coins:** now and then a **$** coin sinks slowly through the water; click it before it fades on the floor to get $3. The diver and the ghost ship also drop one as they pass.
 
 | Earn | | Spend | |
 | --- | --- | --- | --- |
 | To start | $50 | Shrimp | $5 |
+| Daily visit (grows with days in a row) | $5 to $15 | | |
+| Daily missions (3 a day, + bonus) | $5 to $10, + $10 | | |
+| Tips: each happy fish, per hour open | $1 (up to $20/day) | | |
+| Sinking coin (click it) | $3 | | |
+| Fish grows a stage / baby is born | $5 / $10 | | |
 | Each minute of focus | $1 | Bait for visitors | $10 |
 | Clean or trim, from 40% | $3 | Make a couple | $20 |
 | Regular achievement | $10 | New fish | $30 to $70 |

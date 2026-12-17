@@ -103,6 +103,11 @@ In **Fish > Send to a friend**, the fish becomes a text code that is copied auto
 | Earn | | Spend | |
 | --- | --- | --- | --- |
 | To start | 50 | Shrimp | 5 |
+| Daily visit (grows with days in a row) | 5 to 15 | | |
+| Daily missions (3 a day, + bonus) | 5 to 10, + 10 | | |
+| Tips: each happy fish, per hour open | 1 (up to 20/day) | | |
+| Sinking coin (click it) | 3 | | |
+| Fish grows a stage / baby is born | 5 / 10 | | |
 | Each minute of focus | 1 | Bait for visitors | 10 |
 | Cleaning or trimming, from 40% | 3 | Pair up | 20 |
 | Regular achievement | 10 | New fish | 30 to 70 |

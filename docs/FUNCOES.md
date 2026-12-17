@@ -169,10 +169,19 @@ Peixes dormindo e a água-viva ignoram o mouse, e à noite ninguém reage a ele.
 - **Limpar e podar** aparecem no topo do menu quando há o que limpar ou podar. A partir de 40% de sujeira ou de algas, rendem $3.
 - **Comida automática:** em Ajustes, nos horários que você escolher.
 - **Camarão** ($5): uma comida especial que os peixes adoram.
+- **Visita diária:** abrir o aquário uma vez por dia rende $5, e cada dia seguido aumenta, até $15 no 7º dia.
+- **Missões do dia:** três tarefas sorteadas por dia, como fazer carinho em todos os peixes, dar um camarão, alimentar no horário de sempre, limpar, podar, fazer uma sessão de foco, pegar uma moeda afundando ou levar um peixe para passear. Cada uma rende de $5 a $10, e as três juntas dão mais $10. Ficam no menu **Missões do dia**, junto com os dias seguidos e a gorjeta de hoje.
+- **Gorjeta:** a cada hora com o aquário aberto, cada peixe com humor acima de 70 deixa $1 (até $20 por dia).
+- **Moedas afundando:** de vez em quando uma moeda **$** cai devagar pela água; clicando nela antes de sumir no fundo, você ganha $3. O mergulhador e o barco fantasma também deixam cair uma ao passar.
 
 | Ganha | | Gasta | |
 | --- | --- | --- | --- |
 | Para começar | $50 | Camarão | $5 |
+| Visita diária (sobe com dias seguidos) | $5 a $15 | | |
+| Missões do dia (3 por dia, + bônus) | $5 a $10, + $10 | | |
+| Gorjeta: cada peixe feliz, por hora aberto | $1 (até $20/dia) | | |
+| Moeda afundando (clique nela) | $3 | | |
+| Peixe muda de fase / filhote nasce | $5 / $10 | | |
 | Cada minuto de foco | $1 | Isca para visitantes | $10 |
 | Limpar ou podar, a partir de 40% | $3 | Formar casal | $20 |
 | Conquista comum | $10 | Peixe novo | $30 a $70 |

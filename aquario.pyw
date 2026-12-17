@@ -25,7 +25,7 @@ import zlib
 from functools import lru_cache
 from pathlib import Path
 
-VERSAO = "1.11.0"                  # suba a cada envio ao GitHub: e o que o atualizador compara
+VERSAO = "1.12.0"                  # suba a cada envio ao GitHub: e o que o atualizador compara
 REPOSITORIO = "gustavo-B-bueno/aquario-ascii-ptbr"
 
 # ----------------------------------------------------------------- idioma
@@ -281,6 +281,20 @@ def arte_peixe(especie, corpo, n, inflado, quadro):
         return (">>" + "=" * (n + 1) + "°>" + "-" * (2 + n // 2),)
     return ("><" + corpo * n + "°>",)
 
+
+# missoes do dia: texto, moedas. Tres sorteadas por dia entre as que fazem sentido agora
+MISSOES = {
+    "carinho_todos": ("Faça carinho em todos os peixes", 10),
+    "camarao": ("Dê um camarão", 8),
+    "horario": ("Alimente no horário de sempre", 8),
+    "alimentar3": ("Alimente os peixes 3 vezes", 5),
+    "limpar": ("Limpe o aquário", 6),
+    "podar": ("Pode as algas", 6),
+    "foco": ("Faça uma sessão de foco", 8),
+    "moeda": ("Pegue uma moeda afundando", 6),
+    "passeio": ("Leve um peixe para passear", 5),
+}
+BONUS_MISSOES, TETO_GORJETA = 10, 20
 
 # nome, matiz, velocidade, onde nada, linhas acima da agua, quadros (virados para a direita)
 VISITANTES = {
@@ -1205,6 +1219,7 @@ class Aquario:
         self.cpu, self.mem, self.ocioso, self.som = None, None, 0.0, 0.0
         self.ativo = 0.0                      # ha quantos segundos o dono esta mexendo no PC
         self.territorios = {}                 # enfeite -> id do peixe que cuida dele
+        self.moedas_agua = []                 # moedas afundando: [x, y, ja_no_fundo_ha]
         # o mouse: velocidade, ha quanto tempo esta parado e sustos por sacudir
         self.cursor_ant, self.cursor_vel, self.parado = None, 0.0, 0.0
         self.rastro, self.espanto = [], 0.0
@@ -1310,6 +1325,18 @@ class Aquario:
         self.refeicoes = ([x for x in rf if isinstance(x, list) and len(x) == 3
                            and all(isinstance(v, (int, float)) for v in x)][-40:] if isinstance(rf, list) else [])
         self.ultimo_ovo = _numero(e.get("ultimo_ovo"), 0, 0, 1e11)
+        di = e.get("diario") if isinstance(e.get("diario"), dict) else {}
+        ms = di.get("missoes") if isinstance(di.get("missoes"), list) else []
+        self.diario = {
+            "dia": int(_numero(di.get("dia"), 0, 0, 1e7)), "seq": int(_numero(di.get("seq"), 0, 0, 1e6)),
+            "gorjeta": int(_numero(di.get("gorjeta"), 0, 0, 1e3)), "aberto": _numero(di.get("aberto"), 0, 0, 4e3),
+            "alimentou": int(_numero(di.get("alimentou"), 0, 0, 1e3)),
+            "carinhos": [x for x in di.get("carinhos", []) if isinstance(x, str)][:40]
+            if isinstance(di.get("carinhos"), list) else [],
+            "feitos": [x for x in di.get("feitos", []) if x in MISSOES] if isinstance(di.get("feitos"), list) else [],
+            "missoes": [[m[0], int(_numero(m[1], 0, 0, 1e9)), m[2] is True] for m in ms
+                        if isinstance(m, list) and len(m) == 3 and m[0] in MISSOES][:3],
+            "bonus": di.get("bonus") is True}
         o = e.get("ovo")
         self.ovo = None
         if isinstance(o, dict):
@@ -1329,7 +1356,7 @@ class Aquario:
                        "vistos": sorted(self.vistos), "temas": sorted(self.temas),
                        "enfeites": self.enfeites, "brinquedos": self.brinquedos, "historico": self.historico, "sujeira": self.sujeira, "mato": self.mato,
                        "coruja": self.coruja, "ultimo_ovo": self.ultimo_ovo, "ovo": self.ovo,
-                       "refeicoes": self.refeicoes}})
+                       "refeicoes": self.refeicoes, "diario": self.diario}})
 
     def passar_tempo(self):
         agora = time.time()
@@ -1351,6 +1378,10 @@ class Aquario:
             self.coruja = True
         if manual:                            # os peixes lembram a hora e o lugar
             h = time.localtime()
+            self.diario["alimentou"] += 1
+            agora = h.tm_hour * 60 + h.tm_min
+            if any(min(abs(m - agora), 1440 - abs(m - agora)) <= 15 for m in self.horarios_comida()):
+                self.marcar_feito("horario")
             dia = int(time.time() // 86400)
             ult = self.refeicoes[-1] if self.refeicoes else None
             if not ult or ult[2] != dia or abs(ult[0] - (h.tm_hour * 60 + h.tm_min)) > 20:
@@ -1588,6 +1619,103 @@ class Aquario:
             return (c[0] + lado * (meio + 6), c[1] + (i % 3 - 1) * 1.5), 5.0   # seguem de longe, do seu lado
         return None
 
+    # -- moedas do dia a dia: visita diaria, gorjeta, missoes, moedas afundando
+    @staticmethod
+    def hoje():
+        return time.localtime().tm_yday + 400 * time.localtime().tm_year
+
+    def cuidar_do_dia(self):
+        d, hoje = self.diario, self.hoje()
+        if d["dia"] != hoje:                  # dia novo: visita diaria e missoes novas
+            ontem = time.localtime(time.time() - 86400)
+            d["seq"] = d["seq"] + 1 if d["dia"] == ontem.tm_yday + 400 * ontem.tm_year else 1
+            d.update(dia=hoje, gorjeta=0, alimentou=0, carinhos=[], feitos=[], bonus=False)
+            d["missoes"] = self.sortear_missoes()
+            bonus = min(15, 5 + round((d["seq"] - 1) * 10 / 6))
+            self.moedas += bonus
+            self.avisar(tr("Visita diária: +%d moedas") % bonus if d["seq"] == 1
+                        else tr("Visita diária: +%d moedas (%d dias seguidos)") % (bonus, d["seq"]))
+            self.salvar()
+        for m in d["missoes"]:
+            if not m[2] and self.missao_feita(m[0], m[1]):
+                m[2] = True
+                texto, valor = MISSOES[m[0]]
+                self.moedas += valor
+                self.avisar(tr("Missão: %s +%d") % (tr(texto), valor))
+                self.salvar()
+        if d["missoes"] and not d["bonus"] and all(m[2] for m in d["missoes"]):
+            d["bonus"] = True
+            self.moedas += BONUS_MISSOES
+            self.avisar(tr("Missões do dia completas! +%d") % BONUS_MISSOES)
+            self.festa(LARGURA / 2, CHAO / 2)
+            self.salvar()
+
+    def contador_missao(self, k):
+        """Numero que a missao acompanha (comparado com o valor de quando foi sorteada)."""
+        c = self.contas
+        return {"camarao": c["camaroes"], "limpar": c["limpezas"], "podar": c["podas"],
+                "foco": c["focos"]}.get(k, 0)
+
+    def sortear_missoes(self):
+        possiveis = [k for k in MISSOES
+                     if not (k == "carinho_todos" and len(self.peixes) < 2)
+                     and not (k == "horario" and not self.horarios_comida())
+                     and not (k == "podar" and self.config["algas"] == "nenhuma")
+                     and not (k in ("carinho_todos", "passeio") and not self.peixes)]
+        return [[k, self.contador_missao(k), False] for k in random.sample(possiveis, min(3, len(possiveis)))]
+
+    def missao_feita(self, k, base):
+        d = self.diario
+        if k == "carinho_todos":
+            return bool(self.peixes) and {p.id for p in self.peixes} <= set(d["carinhos"])
+        if k == "alimentar3":
+            return d["alimentou"] >= 3
+        if k in ("horario", "moeda", "passeio"):
+            return k in d["feitos"]
+        return self.contador_missao(k) > base
+
+    def marcar_feito(self, k):
+        if k not in self.diario["feitos"]:
+            self.diario["feitos"].append(k)
+
+    def gorjeta(self, dt):
+        """A cada hora com o aquario aberto, cada peixe feliz deixa uma moeda."""
+        d = self.diario
+        d["aberto"] += dt
+        if d["aberto"] < 3600:
+            return
+        d["aberto"] -= 3600
+        n = min(sum(p.humor > 70 for p in self.peixes), TETO_GORJETA - d["gorjeta"])
+        if n > 0:
+            d["gorjeta"] += n
+            self.moedas += n
+            self.avisar(tr("Gorjeta dos peixes felizes: +%d") % n)
+
+    def soltar_moeda(self, x, y=None):
+        if len(self.moedas_agua) < 4:
+            self.moedas_agua.append([x, .6 + self.nivel if y is None else y, 0.0])
+
+    def pegar_moeda(self, x, y):
+        for m in self.moedas_agua:
+            if abs(m[0] - x) < 1.8 and abs(m[1] - y) < 1.3:
+                self.moedas_agua.remove(m)
+                self.ganhar(3)
+                self.marcar_feito("moeda")
+                for _ in range(5):
+                    self.efeito(m[0], m[1], random.choice("*·+"), .13, random.uniform(-2, 2), random.uniform(-2, .5), .7)
+                return True
+        return False
+
+    def mover_moedas(self, dt):
+        for m in list(self.moedas_agua):
+            if m[1] < CHAO - .5:
+                m[1] += dt * .55
+                m[0] += math.sin(self.t * 1.7 + m[1]) * dt * .3
+            else:                             # no fundo, fica um pouco e some
+                m[2] += dt
+                if m[2] > 8:
+                    self.moedas_agua.remove(m)
+
     # -- rotina: horario de comida aprendido e momentos do dia
     def horarios_comida(self):
         """Horarios em que voce costuma alimentar: 3 dias diferentes na mesma meia hora."""
@@ -1630,6 +1758,8 @@ class Aquario:
     def carinho(self, p=None):
         p = p or min(self.peixes, key=lambda q: q.humor)
         self.acordar(p)
+        if p.id not in self.diario["carinhos"]:
+            self.diario["carinhos"].append(p.id)
         self.confiar(p, 6)
         p.ult_carinho = time.time()
         amigo = self.melhor_amigo(p)          # o melhor amigo vem querer carinho tambem
@@ -1814,6 +1944,7 @@ class Aquario:
         self.contas["lendarios"] += p.lendario
         self.festa(p.x, p.y)
         self.avisar(tr("Nasceu %s%s!") % (p.nome, tr(", um peixe lendário") if p.lendario else ""))
+        self.ganhar(10)
         return self._chegar(p, "ovo", o.get("pais_id", []))
 
     # -- foco (pomodoro)
@@ -1895,6 +2026,9 @@ class Aquario:
 
     def _a_cada_segundo(self):
         self.relacoes()
+        self.cuidar_do_dia()
+        if random.random() < 1 / 1200 and not self.noite:      # ~1 a cada 20 min
+            self.soltar_moeda(random.uniform(3, LARGURA - 3))
         agora = time.time()
         for p in self.peixes:                 # dois dias sem carinho: a confianca cai devagar
             if agora - p.ult_carinho > 2 * 86400:
@@ -1996,6 +2130,8 @@ class Aquario:
         dt = min(dt, .1)
         self.t += dt
         self.ler_mouse(dt)
+        self.gorjeta(dt)
+        self.mover_moedas(dt)
         self.passar_tempo()
         hora = time.localtime().tm_hour
         self.noite = hora >= HORA_DORMIR or hora < HORA_ACORDAR
@@ -2077,6 +2213,10 @@ class Aquario:
         if v:
             _, _, _, onde, fora, quadros = VISITANTES[v["tipo"]]
             v["x"] += v["v"] * (1 + (.6 * math.sin(self.t * 2.5) if v["tipo"] == "polvo" else 0)) * dt
+            if (v["tipo"] in ("mergulhador", "fantasma") and not v.get("moeda")
+                    and abs(v["x"] - LARGURA / 2) < 3):      # visitantes generosos deixam uma moeda
+                v["moeda"] = True
+                self.soltar_moeda(v["x"], max(.6 + self.nivel, v["y"] + 1))
             larg, alt = len(quadros[0][0]), len(quadros[0])
             if onde == "agua":                # boia: o casco acompanha a superficie
                 v["y"] = self.nivel + 1.1 - alt + math.sin(self.t * 1.6) * .12
@@ -2433,6 +2573,7 @@ class Aquario:
                     self.bolhas.append([boca + random.uniform(-.5, .5), p.y - .4, random.random() * 6, .2])
                 if p.fase > antes:
                     self.efeito(p.x, p.y - 1.8, tr("%s cresceu!") % p.nome, .15, 0, -.8, 3.0)
+                    self.ganhar(5)
                     self.festa(p.x, p.y)
                     self.salvar()
                 return
@@ -2520,6 +2661,9 @@ class Aquario:
         sec("comida")
         for c in self.comida:
             r.car(c["x"], c["y"], c["c"], cor(c["h"], .95, .62 * min(1, c["vida"] / 4)), 1.15, True)
+        for x, y, parada in self.moedas_agua:         # moeda: brilha e gira devagar
+            ch = "$" if parada or int(self.t * 3 + x) % 4 else "|"
+            r.car(x, y, ch, cor(.13, .95, (.62 + .12 * math.sin(self.t * 5)) * max(.3, 1 - parada / 8)), 1.1, True)
         sec("bolhas")
         for b in self.bolhas:
             r.car(b[0], b[1], "." if b[3] < .5 else "o" if b[3] < .85 else "O",
@@ -3686,6 +3830,7 @@ class Janela:
             p.vx, p.vy = limitar(p.vx, -12, 12), limitar(p.vy, -6, 6)
             p.humor = min(100, p.humor + 1)
             self.aq.emote(p, "\\o/", .55, sempre=True)
+            self.aq.marcar_feito("passeio")
             return
         if a[5] and a[4]:
             self.esticar(e.x_root - a[0], e.y_root - a[1])
@@ -3708,6 +3853,8 @@ class Janela:
             for bx, nome, acao in self.BOTOES:
                 if e.y >= self.h - self.barra and bx - .4 <= ux <= bx + len(nome) + .4:
                     return self.botao(acao, e)
+            return
+        if self.aq.pegar_moeda(x, y):         # moeda afundando: clicou, pegou
             return
         pl = self.aq.placa
         if pl and abs(x - pl["peixe"].x) < len(pl["texto"]) / 2 + 3 and abs(y - pl["peixe"].y) < pl["peixe"].alto() + 2.5:
@@ -3899,6 +4046,17 @@ class Janela:
             g.add_separator()
         for minutos in (15, 25, 50):
             item(g, tr("Focar %d min (ganha $%d)") % (minutos, minutos), lambda n=minutos: aq.iniciar_foco(n))
+        d = aq.diario
+        feitas = sum(mi[2] for mi in d["missoes"])
+        g = grupo(m, tr("Missões do dia   %d de %d") % (feitas, len(d["missoes"])))
+        for k, _, feita in d["missoes"]:
+            texto, valor = MISSOES[k]
+            item(g, ("[x] " if feita else "[ ] ") + tr(texto) + "   $%d" % valor, None, "disabled")
+        g.add_separator()
+        item(g, tr("Todas: +%d de bônus") % BONUS_MISSOES + (tr(" (ganho)") if d["bonus"] else ""), None, "disabled")
+        item(g, tr("Dias seguidos: %d") % d["seq"], None, "disabled")
+        item(g, tr("Gorjeta de hoje: %d de %d") % (d["gorjeta"], TETO_GORJETA), None, "disabled")
+
         g = grupo(m, "Coleção")
         vistas = aq.especies_vistas()
         c = grupo(g, tr("Espécies   %d de %d") % (len(vistas), len(ESPECIES)))
@@ -5236,6 +5394,16 @@ EN.update({
     "Iniciar com o Windows": "Start with Windows", "Esconder (volta pelo ícone perto do relógio)":
         "Hide (bring it back from the icon by the clock)",
     "Zoom do desenho": "Drawing zoom", "Pequeno": "Small", "Médio": "Medium", "Grande": "Large", "Enorme": "Huge",
+    "Missões do dia   %d de %d": "Daily missions   %d of %d", "Todas: +%d de bônus": "All of them: +%d bonus",
+    " (ganho)": " (earned)", "Dias seguidos: %d": "Days in a row: %d", "Gorjeta de hoje: %d de %d": "Today's tips: %d of %d",
+    "Visita diária: +%d moedas": "Daily visit: +%d coins",
+    "Visita diária: +%d moedas (%d dias seguidos)": "Daily visit: +%d coins (%d days in a row)",
+    "Missão: %s +%d": "Mission: %s +%d", "Missões do dia completas! +%d": "Daily missions done! +%d",
+    "Gorjeta dos peixes felizes: +%d": "Tips from happy fish: +%d",
+    "Faça carinho em todos os peixes": "Pet every fish", "Dê um camarão": "Give a shrimp",
+    "Alimente no horário de sempre": "Feed at the usual time", "Alimente os peixes 3 vezes": "Feed the fish 3 times",
+    "Limpe o aquário": "Clean the tank", "Pode as algas": "Trim the plants", "Faça uma sessão de foco": "Do a focus session",
+    "Pegue uma moeda afundando": "Catch a sinking coin", "Leve um peixe para passear": "Take a fish for a ride",
     "Tamanho do painel": "Panel size", "Muito grande": "Very large",
     "Dica: Ctrl + roda do mouse sobre o painel": "Tip: Ctrl + mouse wheel over the panel",
     "Aquário": "Aquarium", " · %d Peixes · ": " · %d Fish · ", " · 1 Peixe · ": " · 1 Fish · ",

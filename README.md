@@ -101,11 +101,15 @@ Em **Peixes > Enviar a um amigo**, o peixe vira um código de texto, copiado aut
 | Ganha | | Gasta | |
 | --- | --- | --- | --- |
 | Para começar | 50 | Camarão | 5 |
-| Cada minuto de foco | 1 | Isca para visitantes | 10 |
-| Limpar ou podar, a partir de 40% | 3 | Formar casal | 20 |
-| Conquista comum | 10 | Peixe novo | 30 a 70 |
-| Conquista secreta | 25 | Enfeites e brinquedos | 15 a 50 |
-| Garrafa com mensagem | 15 | Temas | 40 |
+| Visita diária (sobe com dias seguidos) | 5 a 15 | Isca para visitantes | 10 |
+| Missões do dia (3 por dia, + bônus) | 5 a 10, + 10 | Formar casal | 20 |
+| Gorjeta: cada peixe feliz, por hora aberto | 1 (até 20/dia) | Peixe novo | 30 a 70 |
+| Moeda afundando (clique nela) | 3 | Enfeites e brinquedos | 15 a 50 |
+| Peixe muda de fase / filhote nasce | 5 / 10 | Temas | 40 |
+| Cada minuto de foco | 1 | | |
+| Limpar ou podar, a partir de 40% | 3 | | |
+| Conquista comum / secreta | 10 / 25 | | |
+| Garrafa com mensagem | 15 | | |
 
 ## Atualização
 

@@ -21,12 +21,12 @@ Ideias combinadas para as próximas versões, na ordem em que serão feitas. Cad
 
 Mais formas de ganhar, para não depender só do foco. Meta: quem cuida do aquário todo dia ganha de 30 a 50 moedas por dia sem usar o foco; o foco continua sendo o jeito mais rápido.
 
-- [ ] **Gorjeta dos peixes felizes.** A cada hora com o aquário aberto, cada peixe com humor acima de 70 rende 1 moeda. Teto de ~20 por dia.
-- [ ] **Visita diária.** Abrir o aquário uma vez por dia rende 5, com bônus crescente por dias seguidos, até 15 no 7º dia.
-- [ ] **Peixe crescendo.** Cada mudança de fase rende 5; um filhote nascendo rende 10.
-- [ ] **Moeda afundando.** De vez em quando uma moeda cai devagar pela água; clicar nela antes de chegar ao fundo rende 3.
-- [ ] **Visitantes generosos.** Alguns visitantes, como o mergulhador e o barco fantasma, deixam cair uma moeda ao passar.
-- [ ] **Missões do dia.** Três tarefas simples sorteadas por dia (por exemplo: carinho em todos os peixes, dar um camarão, alimentar no horário de sempre). Cada uma rende de 5 a 10, e completar as três dá um bônus. Ajudam a descobrir funções.
+- [x] **Gorjeta dos peixes felizes.** A cada hora com o aquário aberto, cada peixe com humor acima de 70 rende 1 moeda. Teto de ~20 por dia.
+- [x] **Visita diária.** Abrir o aquário uma vez por dia rende 5, com bônus crescente por dias seguidos, até 15 no 7º dia.
+- [x] **Peixe crescendo.** Cada mudança de fase rende 5; um filhote nascendo rende 10.
+- [x] **Moeda afundando.** De vez em quando uma moeda cai devagar pela água; clicar nela antes de chegar ao fundo rende 3.
+- [x] **Visitantes generosos.** Alguns visitantes, como o mergulhador e o barco fantasma, deixam cair uma moeda ao passar.
+- [x] **Missões do dia.** Três tarefas simples sorteadas por dia (por exemplo: carinho em todos os peixes, dar um camarão, alimentar no horário de sempre). Cada uma rende de 5 a 10, e completar as três dá um bônus. Ajudam a descobrir funções.
 - [ ] **Aposta na corrida.** Na pista de corrida, escolher um peixe antes da largada; se ele ganhar, a aposta dobra.
 
 ## Etapa A: rápidas (★)
@@ -105,5 +105,6 @@ Ideias discutidas e deixadas de lado, para não serem esquecidas:
 - **Bloco 1, sono (1.7.0):** passar o mouse não acorda, acordar aos poucos ou de susto, cantinho para dormir e carinhas em ASCII.
 - **Bloco 2, relações (1.8.0):** amizades, território, ciúme, pais e filhotes.
 - **Bloco 3, mouse (1.9.0):** confiança, e reações ao mouse parado, devagar e sacudido.
+- **Moedas (1.12.0):** visita diária, missões do dia, gorjeta, moedas afundando, visitantes generosos e moedas ao crescer e nascer. A aposta espera a pista de corrida.
 - **Painel e capacidade (1.11.0):** painel com resumo do aquário, lista de peixes e vista fixa de cada peixe; tamanho ajustável; até 12 peixes.
 - **Bloco 4, rotina (1.10.0):** horário de comida aprendido, exploração de manhã, cochilo à tarde e agitação à noite.
