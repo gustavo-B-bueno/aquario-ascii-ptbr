@@ -514,23 +514,6 @@ class Vida(Base):
         for q in pontos:
             self.assertEqual(a.coberto(*q), direto(*q), q)
 
-    def test_autostart_rapido(self):
-        raiz = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, raiz, True)
-        lento, rapido = raiz / "lento", raiz / "rapido"
-        for p, dll in ((lento, "tcl9tk90.dll"), (rapido, "tk86t.dll")):
-            (p / "DLLs").mkdir(parents=True)
-            (p / "DLLs" / dll).touch()
-            (p / "pythonw.exe").touch()
-        cmd = '"%s" "%s"'
-        novo = cmd % (rapido / "pythonw.exe", "C:/a/aquario.pyw")
-        self.assertEqual(aq.autostart_rapido(cmd % (lento / "pythonw.exe", "C:/A/aquario.pyw"),
-                                             rapido / "python.exe", "C:/a/aquario.pyw"), novo)
-        self.assertIsNone(aq.autostart_rapido(novo, rapido / "python.exe", "C:/a/aquario.pyw"))   # ja e o rapido
-        self.assertIsNone(aq.autostart_rapido(cmd % (lento / "pythonw.exe", "C:/outro/aquario.pyw"),
-                                              rapido / "python.exe", "C:/a/aquario.pyw"))         # outra copia
-        self.assertIsNone(aq.autostart_rapido('"C:/AquarioASCII.exe"', rapido / "python.exe", "C:/a/aquario.pyw"))
-
     def test_especies_novas(self):
         a = self.a
         a.ocioso = 0

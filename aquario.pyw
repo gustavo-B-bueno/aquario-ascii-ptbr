@@ -24,7 +24,6 @@ import json
 import math
 import os
 import random
-import re
 import struct
 import sys
 import time
@@ -1277,18 +1276,6 @@ class Bandeja:
     def fechar(self):
         self.ligar_atalhos(False)
         self.shell.Shell_NotifyIconW(2, self.c.byref(self.aviso))
-
-
-def autostart_rapido(atual, exe, arquivo):
-    """Comando novo de inicio com o Windows, se o atual abre este mesmo arquivo com um Python que
-    tem o Tk 9 (bem mais lento no Windows). None: nao mexer."""
-    partes = re.findall(r'"([^"]+)"', str(atual))
-    if len(partes) != 2 or partes[1].lower() != str(arquivo).lower():
-        return None
-    if not list((Path(partes[0]).parent / "DLLs").glob("*tk9*.dll")):
-        return None
-    w = Path(exe).with_name("pythonw.exe")
-    return '"%s" "%s"' % (w if w.exists() else exe, arquivo)
 
 
 def reabrir(argumentos=()):
@@ -4679,7 +4666,6 @@ class Janela:
         raiz.report_callback_exception = lambda tipo, erro, *r: (
             None if "application has been destroyed" in str(erro) else anotar_erro())   # fechando: ignora
         raiz.protocol("WM_DELETE_WINDOW", self.sair)
-        self.acertar_autostart()
         self.arrasto, self.foco, self.oculto = None, self.aq.peixes[0], False
         self.mouse_dentro, self.novo_ret, self.seta_atual = False, None, ""
         self.movendo = None                   # "relogio" ou o enfeite que segue o mouse
@@ -5909,13 +5895,6 @@ class Janela:
                          (tr("Uso comercial: só com autorização do autor."), "#7f9bb8"),
                          (tr("Ao copiar ou modificar, mantenha o crédito."), "#7f9bb8")):
             tk.Label(caixa, text=texto, font=fonte, bg=PAINEL, fg=c, justify="left").pack(anchor="w", pady=(6 if c != "#7f9bb8" else 0, 0))
-        if not getattr(sys, "frozen", False):
-            tk.Label(caixa, text="Python %d.%d, Tk %s" % (sys.version_info[0], sys.version_info[1], tk.TkVersion),
-                     font=fonte, bg=PAINEL, fg="#7f9bb8").pack(anchor="w", pady=(6, 0))
-            if WINDOWS and tk.TkVersion >= 9:
-                tk.Label(caixa, text=tr("O Tk 9 deixa o aquário mais lento no Windows.\n"
-                                        "Instale o Python 3.13 e abra por \"Abrir o Aquario.cmd\"."),
-                         font=fonte, bg=PAINEL, fg="#f0b84a", justify="left").pack(anchor="w")
         url = "https://github.com/" + REPOSITORIO
         link = tk.Label(caixa, text="github.com/" + REPOSITORIO, font=fonte, bg=PAINEL, fg="#5fb4ff", cursor="hand2")
         link.pack(anchor="w", pady=(8, 0))
@@ -6171,20 +6150,6 @@ class Janela:
 
     # -- iniciar com o Windows (chave Run do usuario, nao precisa de admin)
     RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
-
-    def acertar_autostart(self):
-        """Aberto com o Tk rapido, mas o Windows ainda inicia este mesmo arquivo com o Python lento: troca."""
-        if not WINDOWS or getattr(sys, "frozen", False) or self.tk.TkVersion >= 9:
-            return
-        import winreg
-        try:
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, self.RUN, 0,
-                                winreg.KEY_QUERY_VALUE | winreg.KEY_SET_VALUE) as k:
-                novo = autostart_rapido(winreg.QueryValueEx(k, "AquarioASCII")[0], sys.executable, programa())
-                if novo:
-                    winreg.SetValueEx(k, "AquarioASCII", 0, winreg.REG_SZ, novo)
-        except OSError:
-            pass                              # nao inicia com o Windows: nada a fazer
 
     def autostart(self):
         import winreg
@@ -7109,8 +7074,6 @@ EN.update({
     "Uso comercial: só com autorização do autor.": "Commercial use: only with the author's permission.",
     "Ao copiar ou modificar, mantenha o crédito.": "If you copy or change it, keep the credit.",
     "Abrir no GitHub": "Open on GitHub",
-    "O Tk 9 deixa o aquário mais lento no Windows.\nInstale o Python 3.13 e abra por \"Abrir o Aquario.cmd\".":
-        "Tk 9 makes the aquarium slower on Windows.\nInstall Python 3.13 and open with \"Abrir o Aquario.cmd\".",
     "Túnel de pedra": "Stone tunnel", "Ostra com pérola": "Pearl oyster", "Fonte termal": "Hot spring",
     "Sino submerso": "Sunken bell", "Ruínas de Atlântida": "Ruins of Atlantis", "Comedouro": "Feeder",
     "Caracol": "Snail", "Camarãozinho": "Little shrimp", "Pérola": "Pearl",
