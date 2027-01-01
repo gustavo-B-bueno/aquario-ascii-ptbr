@@ -29,6 +29,10 @@ jobs:
         run: python janela_windows.py
       - name: Mede o custo de cada camada num aquário largo
         run: python bench_windows.py
+      - name: Aquario pesado, variantes (temporario)
+        if: startsWith(github.ref_name, 'teste-otim')
+        shell: bash
+        run: for i in 1 2; do for v in bench/v*.pyw; do python bench/pesado.py "$v"; done; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

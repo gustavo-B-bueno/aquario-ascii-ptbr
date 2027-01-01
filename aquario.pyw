@@ -71,6 +71,7 @@ SACIEDADE_POR_FLOCO = 12
 FASES = [(0, "alevino"), (40, "filhote"), (120, "jovem"),
          (280, "adulto"), (560, "grande"), (1000, "gigante")]
 MAX_PEIXES = 20
+PASSO_ALGA = 3                            # a alga balanca em passos de 1/PASSO_ALGA de letra
 HORA_DORMIR, HORA_ACORDAR = 23, 6
 
 PASTA = Path(os.environ.get("AQUARIO_PASTA") or Path.home() / ".aquario-ascii")
@@ -3829,7 +3830,7 @@ class Aquario:
         for j in range(alt):
             # a onda sobe da base para a ponta, e a ponta balanca mais
             o = math.sin(t * 1.3 + f - j * .55) + self.som * 1.6 * math.sin(t * 7 + f + j * .3)
-            ax, ay = round((x + o * min(.13 * (j + 1), 1.1)) * 3) / 3, CHAO - .4 - j * .92   # passos de 1/3 de letra
+            ax, ay = round((x + o * min(.13 * (j + 1), 1.1)) * PASSO_ALGA) / PASSO_ALGA, CHAO - .4 - j * .92
             ponta = j == alt - 1
             # poucos tons por alga: letras da mesma cor viram uma linha so (Tela._juntar)
             luzinha = round(((.30 + .25 * j / alt + (.14 if ponta else 0)) * luz + self._clarao(ax, ay)) * 14) / 14
@@ -3892,7 +3893,7 @@ class Aquario:
 
     def _recortar(self):
         """Calcula a silhueta de enfeites e visitantes, para taparem o que esta atras."""
-        self.figuras, self.silhuetas = [], []
+        self.figuras, self.silhuetas, self.cobre = [], [], {}
         for k, e in self.enfeites.items():
             if e["visivel"]:
                 arte = (BAU_ABERTO if k == "bau" and self.t % 14 > 10 else
@@ -3911,12 +3912,19 @@ class Aquario:
                 linha = linha[::-1] if virada else linha
                 linhas.append((len(linha) - len(linha.lstrip()), len(linha.rstrip())))
             self.silhuetas.append((x - larg / 2, y, larg, linhas))
+        # indice por linha da tela: coberto() olha so os trechos daquela altura
+        self.cobre = {}                       # {fracao de y0: {linha: [(x de, x ate)]}}
+        for x0, y0, larg, linhas in self.silhuetas:
+            base = math.floor(y0)
+            porlinha = self.cobre.setdefault(y0 - base, {})
+            for j, (a, b) in enumerate(linhas):
+                porlinha.setdefault(base + j, []).append((x0 + a - .3, x0 + b + .3))
 
     def coberto(self, x, y):
-        for x0, y0, larg, linhas in self.silhuetas:
-            j = math.floor(y - y0)
-            if 0 <= j < len(linhas) and linhas[j][0] - .3 <= x - x0 <= linhas[j][1] + .3:
-                return True
+        for frac, porlinha in self.cobre.items():
+            for a, b in porlinha.get(math.floor(y - frac), ()):
+                if a <= x <= b:
+                    return True
         return False
 
     def _enfeites_vivos(self, r, luz):
@@ -4132,8 +4140,8 @@ class Aquario:
                     c = cor(.55, .25, .9 * luz)         # listras brancas
                 else:
                     h0, s0, l0 = (matiz + rabo * faixa, 1.0, .6) if p.lendario else p.cor_de(rabo)
-                    c = cor(h0 + .02 * math.sin(self.t * 2 + i),
-                            sat * s0, (l0 + .08 * math.sin(self.t * 3 - i * .8)) * luz)
+                    brilho = round(math.sin(self.t * 3 - i * .8))        # 3 tons que correm pelo corpo
+                    c = cor(round((h0 % 1) * 24) / 24, sat * s0, (l0 + .07 * brilho) * luz)
                 x = p.x + (i - (n - 1) / 2) * passo * sentido + balanco + tremor
                 y = p.y + onda + self.som * .9 * math.sin(self.t * 7 + p.matiz * 6) + (j - (alt - 1) / 2) * desce
                 ch = ch.translate(ESPELHO) if virado else ch
@@ -4308,7 +4316,10 @@ class Tela:
                 for k, ch in letras.items():
                     self._por(k * cw + fase, y, ch, c, self.px * tam, negrito, "center", self._lugar(chave + (k,)))
                 continue
-            texto = "".join(letras.get(k, " ") for k in range(ini, fim + 1))
+            linha = [" "] * (fim - ini + 1)   # preenche so as colunas com letra (o resto e espaco)
+            for k, ch in letras.items():
+                linha[k - ini] = ch
+            texto = "".join(linha)
             self._por(ini * cw + fase - cw / 2, y, texto, c, self.px, negrito, "w", self._lugar(chave))
         itens, estado = self.s[0], self.s[1]
         for i in livres:                      # sobrou item sem linha: some
