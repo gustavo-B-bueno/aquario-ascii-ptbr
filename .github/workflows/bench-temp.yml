@@ -1,0 +1,24 @@
+name: Bench temporario
+on:
+  push:
+    branches: ["teste-otim*"]
+jobs:
+  pesado:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        python: ["3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Tela em 1920x1080
+        shell: pwsh
+        continue-on-error: true
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - name: Versao do Tk
+        run: python -c "import tkinter,sys;print(sys.version);print('Tk',tkinter.TkVersion, tkinter.Tcl().eval('info patchlevel'))"
+      - name: Variantes
+        shell: bash
+        run: for i in 1 2; do for v in bench/v0_atual.pyw bench/v1_otim.pyw bench/v3_inteira.pyw; do python bench/pesado.py "$v"; done; done
