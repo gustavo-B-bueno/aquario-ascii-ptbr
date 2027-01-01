@@ -70,7 +70,7 @@ XP_POR_FLOCO = 5
 SACIEDADE_POR_FLOCO = 12
 FASES = [(0, "alevino"), (40, "filhote"), (120, "jovem"),
          (280, "adulto"), (560, "grande"), (1000, "gigante")]
-MAX_PEIXES = 12
+MAX_PEIXES = 20
 HORA_DORMIR, HORA_ACORDAR = 23, 6
 
 PASTA = Path(os.environ.get("AQUARIO_PASTA") or Path.home() / ".aquario-ascii")
@@ -4823,7 +4823,8 @@ class Janela:
     def linhas_lista(self):
         """(linhas por pagina, colunas, peixes por pagina) da lista de peixes."""
         livre = (self.h - self.barra - self.py) / (1.2 * self.pui.ch) - 1.6
-        colunas = max(1, min(3, int((self.pcol - 1) // 23)))
+        estreita = 15 if len(self.aq.peixes) > 12 else 23      # com muitos peixes, colunas mais estreitas
+        colunas = max(1, min(3, int((self.pcol - 1) // estreita)))
         linhas = max(1, min(math.ceil(len(self.aq.peixes) / colunas), int(livre)))
         return linhas, colunas, linhas * colunas
 
@@ -6770,7 +6771,8 @@ class Janela:
                               lambda: setattr(self, "pagina", (self.pagina + 1) % paginas))
         rotulo = tr("[▲ Fechar]")
         self.botao_painel(col - 1.5 - len(rotulo), y, rotulo, lambda: self.ir_vista("aquario"))
-        largura = 8 if (col - 2) / colunas >= 23 else 5
+        espaco = (col - 2) / colunas
+        largura = 8 if espaco >= 23 else 5 if espaco >= 18 else 3
         for k, p in enumerate(aq.peixes[self.pagina * por_pagina:(self.pagina + 1) * por_pagina]):
             x, yy = 1.5 + (k % colunas) * ((col - 2) / colunas), y + 1.2 * (1 + k // colunas)
             nome = p.nome[:7]

@@ -62,7 +62,7 @@ O menu continua aberto depois de você marcar uma opção, para dar para mudar v
 
 ## Os peixes
 
-Até **12 peixes**, de 15 espécies:
+Até **20 peixes**, de 16 espécies:
 
 | Espécie | Preço | Particularidade |
 | --- | --- | --- |
