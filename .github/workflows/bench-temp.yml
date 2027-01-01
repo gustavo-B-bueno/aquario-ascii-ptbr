@@ -3,54 +3,29 @@ on:
   push:
     branches: ["teste-otim*"]
 jobs:
-  pesado:
+  mesma:
     runs-on: windows-latest
     strategy:
       matrix:
-        python: ["3.12", "3.13", "3.14"]
+        maquina: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python }}
+      - {uses: actions/setup-python@v5, id: a, with: {python-version: "3.12"}}
+      - {uses: actions/setup-python@v5, id: b, with: {python-version: "3.13"}}
+      - {uses: actions/setup-python@v5, id: c, with: {python-version: "3.14"}}
       - name: Tela
         shell: pwsh
         continue-on-error: true
         run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
       - name: Variantes
-        shell: bash
-        run: |
-          python -c "import tkinter,sys,os,glob;print('VERSAO',sys.version.split()[0],tkinter.Tcl().eval('info patchlevel'),[os.path.basename(x) for x in glob.glob(sys.base_prefix+'/DLLs/*tk*')])"
-          for i in 1 2 3; do python bench/pesado.py bench/v0_atual.pyw; python bench/pesado.py aquario.pyw; done
-  atalho:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        id: p14
-        with: {python-version: "3.14"}
-      - uses: actions/setup-python@v5
-        id: p13
-        with: {python-version: "3.13"}
-      - name: Atalho escolhe o Python certo
         shell: pwsh
         run: |
-          $ErrorActionPreference = "Stop"
-          $b13 = Split-Path "${{ steps.p13.outputs.python-path }}"; $b14 = Split-Path "${{ steps.p14.outputs.python-path }}"
-          $raiz = "$env:LOCALAPPDATA\Python"; New-Item -ItemType Directory -Force $raiz | Out-Null
-          cmd /c mklink /J "$raiz\pythoncore-3.14-64" "$b14"
-          cmd /c mklink /J "$raiz\pythoncore-3.13-64" "$b13"
-          Write-Output "PASTAS: $(Get-ChildItem $raiz, $env:LOCALAPPDATA\Programs\Python, 'C:\Program Files\Python3*' -ErrorAction SilentlyContinue | % FullName)"
-          $d = "$env:TEMP\Fotos antigas (1)\aquario"; New-Item -ItemType Directory -Force $d | Out-Null
-          Copy-Item aquario.pyw, "Abrir o Aquario.cmd" $d
-          $run = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
-          New-Item -Force $run | Out-Null
-          Set-ItemProperty $run AquarioASCII "`"$raiz\pythoncore-3.14-64\pythonw.exe`" `"$((Get-Item $d).FullName)\aquario.pyw`""
-          Write-Output "RUN ANTES: $((Get-ItemProperty $run).AquarioASCII)"
-          Start-Process "$d\Abrir o Aquario.cmd"
-          Start-Sleep 12
-          $c = Get-CimInstance Win32_Process -Filter "name='pythonw.exe'" | % CommandLine
-          Write-Output "ABRIU: $c"
-          Write-Output "RUN DEPOIS: $((Get-ItemProperty $run).AquarioASCII)"
-          Write-Output "ERRO: $(Get-Content $HOME\.aquario-ascii\erro.log -ErrorAction SilentlyContinue)"
-          if ("$c" -notmatch "Python3?13|3\.13") { exit 1 }
+          Remove-Item env:PYTHONHOME, env:PYTHONPATH -ErrorAction SilentlyContinue
+          Write-Output "CPU $((Get-CimInstance Win32_Processor).Name)"
+          foreach ($i in 1..4) {
+            foreach ($p in "${{ steps.a.outputs.python-path }}", "${{ steps.b.outputs.python-path }}", "${{ steps.c.outputs.python-path }}") {
+              foreach ($v in "bench/v0_atual.pyw", "aquario.pyw") {
+                $r = & $p bench/pesado.py $v
+                $n = & $p -c "import sys,tkinter;print('PY%d.%d tk%s' % (sys.version_info[0],sys.version_info[1],tkinter.TkVersion))"
+                Write-Output "$n $r"
+              } } }
