@@ -24,6 +24,7 @@ import json
 import math
 import os
 import random
+import re
 import struct
 import sys
 import time
@@ -31,7 +32,7 @@ import zlib
 from functools import lru_cache
 from pathlib import Path
 
-VERSAO = "1.20.0"                  # suba a cada envio ao GitHub: e o que o atualizador compara
+VERSAO = "1.20.1"                  # suba a cada envio ao GitHub: e o que o atualizador compara
 REPOSITORIO = "gustavo-B-bueno/aquario-ascii-ptbr"
 AUTOR, LICENCA = "Gustavo B. Bueno", "PolyForm Noncommercial 1.0.0"
 
@@ -71,7 +72,6 @@ SACIEDADE_POR_FLOCO = 12
 FASES = [(0, "alevino"), (40, "filhote"), (120, "jovem"),
          (280, "adulto"), (560, "grande"), (1000, "gigante")]
 MAX_PEIXES = 20
-PASSO_ALGA = 3                            # a alga balanca em passos de 1/PASSO_ALGA de letra
 HORA_DORMIR, HORA_ACORDAR = 23, 6
 
 PASTA = Path(os.environ.get("AQUARIO_PASTA") or Path.home() / ".aquario-ascii")
@@ -1277,6 +1277,18 @@ class Bandeja:
     def fechar(self):
         self.ligar_atalhos(False)
         self.shell.Shell_NotifyIconW(2, self.c.byref(self.aviso))
+
+
+def autostart_rapido(atual, exe, arquivo):
+    """Comando novo de inicio com o Windows, se o atual abre este mesmo arquivo com um Python que
+    tem o Tk 9 (bem mais lento no Windows). None: nao mexer."""
+    partes = re.findall(r'"([^"]+)"', str(atual))
+    if len(partes) != 2 or partes[1].lower() != str(arquivo).lower():
+        return None
+    if not list((Path(partes[0]).parent / "DLLs").glob("*tk9*.dll")):
+        return None
+    w = Path(exe).with_name("pythonw.exe")
+    return '"%s" "%s"' % (w if w.exists() else exe, arquivo)
 
 
 def reabrir(argumentos=()):
@@ -3830,7 +3842,7 @@ class Aquario:
         for j in range(alt):
             # a onda sobe da base para a ponta, e a ponta balanca mais
             o = math.sin(t * 1.3 + f - j * .55) + self.som * 1.6 * math.sin(t * 7 + f + j * .3)
-            ax, ay = round((x + o * min(.13 * (j + 1), 1.1)) * PASSO_ALGA) / PASSO_ALGA, CHAO - .4 - j * .92
+            ax, ay = round((x + o * min(.13 * (j + 1), 1.1)) * 3) / 3, CHAO - .4 - j * .92   # passos de 1/3 de letra
             ponta = j == alt - 1
             # poucos tons por alga: letras da mesma cor viram uma linha so (Tela._juntar)
             luzinha = round(((.30 + .25 * j / alt + (.14 if ponta else 0)) * luz + self._clarao(ax, ay)) * 14) / 14
@@ -4140,8 +4152,9 @@ class Aquario:
                     c = cor(.55, .25, .9 * luz)         # listras brancas
                 else:
                     h0, s0, l0 = (matiz + rabo * faixa, 1.0, .6) if p.lendario else p.cor_de(rabo)
-                    brilho = round(math.sin(self.t * 3 - i * .8))        # 3 tons que correm pelo corpo
-                    c = cor(round((h0 % 1) * 24) / 24, sat * s0, (l0 + .07 * brilho) * luz)
+                    # o brilho corre pelo corpo em 5 tons: cada troca de cor e uma chamada ao Tk
+                    brilho = round(2 * math.sin(self.t * 3 - i * .8)) / 2
+                    c = cor(h0, sat * s0, (l0 + .08 * brilho) * luz)
                 x = p.x + (i - (n - 1) / 2) * passo * sentido + balanco + tremor
                 y = p.y + onda + self.som * .9 * math.sin(self.t * 7 + p.matiz * 6) + (j - (alt - 1) / 2) * desce
                 ch = ch.translate(ESPELHO) if virado else ch
@@ -4666,6 +4679,7 @@ class Janela:
         raiz.report_callback_exception = lambda tipo, erro, *r: (
             None if "application has been destroyed" in str(erro) else anotar_erro())   # fechando: ignora
         raiz.protocol("WM_DELETE_WINDOW", self.sair)
+        self.acertar_autostart()
         self.arrasto, self.foco, self.oculto = None, self.aq.peixes[0], False
         self.mouse_dentro, self.novo_ret, self.seta_atual = False, None, ""
         self.movendo = None                   # "relogio" ou o enfeite que segue o mouse
@@ -5895,6 +5909,13 @@ class Janela:
                          (tr("Uso comercial: só com autorização do autor."), "#7f9bb8"),
                          (tr("Ao copiar ou modificar, mantenha o crédito."), "#7f9bb8")):
             tk.Label(caixa, text=texto, font=fonte, bg=PAINEL, fg=c, justify="left").pack(anchor="w", pady=(6 if c != "#7f9bb8" else 0, 0))
+        if not getattr(sys, "frozen", False):
+            tk.Label(caixa, text="Python %d.%d, Tk %s" % (sys.version_info[0], sys.version_info[1], tk.TkVersion),
+                     font=fonte, bg=PAINEL, fg="#7f9bb8").pack(anchor="w", pady=(6, 0))
+            if WINDOWS and tk.TkVersion >= 9:
+                tk.Label(caixa, text=tr("O Tk 9 deixa o aquário mais lento no Windows.\n"
+                                        "Instale o Python 3.13 e abra por \"Abrir o Aquario.cmd\"."),
+                         font=fonte, bg=PAINEL, fg="#f0b84a", justify="left").pack(anchor="w")
         url = "https://github.com/" + REPOSITORIO
         link = tk.Label(caixa, text="github.com/" + REPOSITORIO, font=fonte, bg=PAINEL, fg="#5fb4ff", cursor="hand2")
         link.pack(anchor="w", pady=(8, 0))
@@ -6150,6 +6171,20 @@ class Janela:
 
     # -- iniciar com o Windows (chave Run do usuario, nao precisa de admin)
     RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
+
+    def acertar_autostart(self):
+        """Aberto com o Tk rapido, mas o Windows ainda inicia este mesmo arquivo com o Python lento: troca."""
+        if not WINDOWS or getattr(sys, "frozen", False) or self.tk.TkVersion >= 9:
+            return
+        import winreg
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, self.RUN, 0,
+                                winreg.KEY_QUERY_VALUE | winreg.KEY_SET_VALUE) as k:
+                novo = autostart_rapido(winreg.QueryValueEx(k, "AquarioASCII")[0], sys.executable, programa())
+                if novo:
+                    winreg.SetValueEx(k, "AquarioASCII", 0, winreg.REG_SZ, novo)
+        except OSError:
+            pass                              # nao inicia com o Windows: nada a fazer
 
     def autostart(self):
         import winreg
@@ -7074,6 +7109,8 @@ EN.update({
     "Uso comercial: só com autorização do autor.": "Commercial use: only with the author's permission.",
     "Ao copiar ou modificar, mantenha o crédito.": "If you copy or change it, keep the credit.",
     "Abrir no GitHub": "Open on GitHub",
+    "O Tk 9 deixa o aquário mais lento no Windows.\nInstale o Python 3.13 e abra por \"Abrir o Aquario.cmd\".":
+        "Tk 9 makes the aquarium slower on Windows.\nInstall Python 3.13 and open with \"Abrir o Aquario.cmd\".",
     "Túnel de pedra": "Stone tunnel", "Ostra com pérola": "Pearl oyster", "Fonte termal": "Hot spring",
     "Sino submerso": "Sunken bell", "Ruínas de Atlântida": "Ruins of Atlantis", "Comedouro": "Feeder",
     "Caracol": "Snail", "Camarãozinho": "Little shrimp", "Pérola": "Pearl",

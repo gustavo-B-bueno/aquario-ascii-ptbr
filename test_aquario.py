@@ -496,6 +496,41 @@ class Vida(Base):
         a.arrancar_planta(pl)
         self.assertNotIn(pl, a.plantas)
 
+    def test_coberto_igual_ao_calculo_direto(self):
+        a = self.a
+        for k in aq.ENFEITES:
+            a.enfeites[k] = {"x": random.random(), "visivel": True}
+        a.visita = None
+        a._recortar()
+
+        def direto(x, y):
+            for x0, y0, _, linhas in a.silhuetas:
+                j = math.floor(y - y0)
+                if 0 <= j < len(linhas) and linhas[j][0] - .3 <= x - x0 <= linhas[j][1] + .3:
+                    return True
+            return False
+        pontos = [(random.uniform(0, aq.LARGURA), random.uniform(0, aq.CHAO + 1)) for _ in range(5000)]
+        self.assertTrue(any(direto(*q) for q in pontos))
+        for q in pontos:
+            self.assertEqual(a.coberto(*q), direto(*q), q)
+
+    def test_autostart_rapido(self):
+        raiz = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, raiz, True)
+        lento, rapido = raiz / "lento", raiz / "rapido"
+        for p, dll in ((lento, "tcl9tk90.dll"), (rapido, "tk86t.dll")):
+            (p / "DLLs").mkdir(parents=True)
+            (p / "DLLs" / dll).touch()
+            (p / "pythonw.exe").touch()
+        cmd = '"%s" "%s"'
+        novo = cmd % (rapido / "pythonw.exe", "C:/a/aquario.pyw")
+        self.assertEqual(aq.autostart_rapido(cmd % (lento / "pythonw.exe", "C:/A/aquario.pyw"),
+                                             rapido / "python.exe", "C:/a/aquario.pyw"), novo)
+        self.assertIsNone(aq.autostart_rapido(novo, rapido / "python.exe", "C:/a/aquario.pyw"))   # ja e o rapido
+        self.assertIsNone(aq.autostart_rapido(cmd % (lento / "pythonw.exe", "C:/outro/aquario.pyw"),
+                                              rapido / "python.exe", "C:/a/aquario.pyw"))         # outra copia
+        self.assertIsNone(aq.autostart_rapido('"C:/AquarioASCII.exe"', rapido / "python.exe", "C:/a/aquario.pyw"))
+
     def test_especies_novas(self):
         a = self.a
         a.ocioso = 0
