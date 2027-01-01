@@ -217,6 +217,7 @@ class Vida(Base):
 
     @mock.patch.object(aq, "HORA_DORMIR", 25)     # de noite eles ignoram o mouse
     @mock.patch.object(aq, "HORA_ACORDAR", 0)
+    @mock.patch.object(aq.Aquario, "luz", lambda self, *a: 1.0)   # dia claro: sem plancton nem farol
     def test_mouse_e_confianca(self):
         self.adultos(3)
         manso, medio, arisco = self.a.peixes
@@ -454,12 +455,47 @@ class Vida(Base):
         self.assertEqual(q.truques.get("volta"), aq.VEZES_TRUQUE)
         self.assertEqual(len(q.momentos), len(manso.momentos))
 
+    def test_paleta_plesiossauro_e_sementes(self):
+        a = self.a
+        a.moedas, a.ocioso = 500, 0
+        arte = aq.arte_peixe("plesio", "(", 3, False, 0)
+        self.assertEqual(len(arte), 3)
+        self.assertEqual(len({len(x) for x in arte}), 1)          # todas as linhas da mesma largura
+        self.assertIn("°", arte[0])                               # a cabeca fica na ponta do pescoco
+        self.assertNotEqual(arte[2], aq.arte_peixe("plesio", "(", 3, False, 1)[2])   # as nadadeiras remam
+        p = a.comprar_peixe("comum", .3, None, "Tinta", "pastel", .8)
+        self.assertEqual((p.tom, p.matiz2), ("pastel", .8))
+        h0, s0, l0 = p.cor_de(0)
+        h1, _, _ = p.cor_de(1)
+        self.assertEqual((round(h0, 3), s0, l0), (.3, .55, .76))
+        self.assertAlmostEqual(h1 % 1, .8)                        # degrade ate a cor da cauda
+        d = aq.ler_codigo_peixe(aq.codigo_peixe(p))
+        self.assertEqual((d["tom"], d["matiz2"]), ("pastel", .8))
+        q = a.comprar_peixe("comum", .1, None, "Ouro", "dourado")
+        self.assertEqual(q.cor_de(0)[1:], aq.CORES_ESPECIAIS["dourado"][2:])
+        self.assertEqual(aq.Peixe({"tom": "xadrez"}).tom, "vivo")  # tom desconhecido volta ao vivo
+        a.salvar()
+        b = aq.Aquario()
+        t = next(x for x in b.peixes if x.nome == "Tinta")
+        self.assertEqual((t.tom, t.matiz2), ("pastel", .8))
+        # sementes: cai ate a areia antes de brotar, e da para achar e arrancar a planta
+        self.assertTrue(a.plantar(20, 4))
+        pl = a.plantas[-1]
+        self.assertEqual(a.altura_planta(pl), 0)                  # ainda afundando
+        pl["plantou"] -= 10
+        self.assertEqual(a.altura_planta(pl), 1)
+        self.assertIs(a.planta_em(a.x_planta(pl), aq.CHAO - .5), pl)
+        pl["plantou"] -= 5 * 86400
+        self.assertGreater(a.altura_planta(pl), 2)
+        a.arrancar_planta(pl)
+        self.assertNotIn(pl, a.plantas)
+
     def test_especies_novas(self):
         a = self.a
         a.ocioso = 0
         a.peixes = [aq.Peixe({"especie": e, "xp": 300, "saciedade": 95, "humor": 90})
-                    for e in ("voador", "moreia", "celacanto", "tiktaalik", "nautilo")]
-        voador, moreia, cel, tik, nau = a.peixes
+                    for e in ("voador", "moreia", "celacanto", "tiktaalik", "nautilo", "plesio")]
+        voador, moreia, cel, tik, nau, ples = a.peixes
         self.assertEqual(aq.Peixe({"especie": "axolote"}).confianca, 80)      # ja nasce manso
         a.enfeites["navio"] = {"x": .3, "visivel": True}
         voador.salto = a.t + 4

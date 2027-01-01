@@ -64,7 +64,7 @@ The full guide, with every feature explained, is in **[docs/FEATURES.md](docs/FE
 - Fish and aquarium birthdays, Easter eggs, a photo and GIF album and a light theme
 - Tunnel, pearl oyster, hot spring, bell, ruins of Atlantis, feeder, snail, little shrimp and plants you sow
 - Bubble stone with a water wheel, underwater lighthouse, glowing plankton and a race track with bets
-- Up to 12 fish of 15 species: little fish, clownfish, pleco, pufferfish, seahorse, jellyfish, swordfish, betta, axolotl, angelfish, moray eel, nautilus, flying fish, coelacanth and tiktaalik. When buying, Surprise or Choose... (color, body and name)
+- Up to 12 fish of 16 species: little fish, clownfish, pleco, pufferfish, seahorse, jellyfish, swordfish, betta, axolotl, angelfish, moray eel, nautilus, flying fish, coelacanth, tiktaalik and plesiosaur. When buying, Surprise or Choose... (24 colors in 4 tones, special colors, gradient, body and name)
 - They grow through 6 stages, sleep at night, follow the mouse and chew when they eat
 - Each one has a personality: curious, shy, greedy, playful or lazy
 - Two happy adults lay an egg. The baby blends its parents' colors and inherits one parent's species and personality. Sometimes a legendary fish is born

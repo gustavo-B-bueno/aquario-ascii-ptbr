@@ -76,15 +76,18 @@ Até **12 peixes**, de 15 espécies:
 | Betta | $55 | adota um território, nunca divide e briga com o espelho |
 | Axolote | $55 | anda no fundo, sempre sorrindo, e já nasce manso |
 | Peixe-anjo | $55 | desliza devagar perto das algas |
+| Plesiossauro | $90 | grande e lento, de pescoço comprido; de vez em quando leva a cabeça até a superfície para respirar |
 | Moreia | $60 | mora no navio naufragado (ou no castelo, ou na âncora) e dá um bote na comida que passa perto |
 | Náutilo | $65 | nada de ré, em impulsos; de dia no fundo, à noite perto da superfície |
 | Peixe-voador | $65 | salta para fora da água e plana; a água baixa um pouco para o salto caber |
 | Celacanto | $75 | fóssil vivo, às vezes fica parado de cabeça para baixo |
 | Tiktaalik | $80 | anda no fundo com as perninhas e sobe para respirar |
 
-**Comprar:** cada espécie da Loja abre **Surpresa** (cor, corpo e jeito sorteados) ou **Escolher...**, uma janelinha com prévia ao vivo, paleta de cores, formato do corpo (no peixinho) e nome. O jeito continua sorteado.
+**Comprar:** cada espécie da Loja abre **Surpresa** (cor, corpo e jeito sorteados) ou **Escolher...**, uma janelinha com prévia ao vivo, formato do corpo (no peixinho) e nome. O jeito continua sorteado.
 
-**Museu vivo:** conquista por ter o tiktaalik, o náutilo e o celacanto juntos.
+**Cores:** 24 cores em 4 tons (Vivo, Pastel, Escuro e Neon), mais 6 cores especiais (Branco, Prata, Grafite, Dourado, Cobre e Rosé). Em "Pintar", **Cauda** deixa escolher outra cor para a cauda (degradê da cabeça até a cauda) e **Cauda Igual** desfaz. Os filhotes herdam o tom de um dos pais.
+
+**Museu vivo:** conquista por ter o tiktaalik, o náutilo, o celacanto e o plesiossauro juntos.
 
 **Fases:** alevino, filhote, jovem, adulto, grande e gigante. O peixe cresce comendo.
 
@@ -232,7 +235,7 @@ Peixes dormindo e a água-viva ignoram o mouse, e à noite ninguém reage a ele.
 - **Ruínas de Atlântida ($120):** cabeça de pedra com colunas. Os peixes descansam e dormem em cima, e à noite os olhos brilham fraquinho.
 - **Comedouro:** fica na superfície, à esquerda. A comida automática (e a do menu) cai dele, e é ali que os peixes esperam nos horários de comida.
 - **Pequenos moradores:** caracol (sobe e desce pelo vidro e atravessa o fundo) e camarãozinho (anda aos pulinhos pelo fundo). Cada um limpa a água devagar, também com o aquário fechado, e às vezes um peixe vai espiar.
-- **Plantas:** a semente ($15) sai da Loja na ponta do mouse; clique no fundo para plantar. A planta cresce ao longo de 4 dias e floresce. Os peixes dormem perto dela e os tímidos se escondem atrás. Até 6 plantas; dá para arrancar a mais nova em Aquário → Enfeites e brinquedos.
+- **Plantas:** a semente ($15) aparece na ponta do mouse, com uma marquinha na areia mostrando onde vai brotar. Ao clicar, ela afunda até a areia. O botão direito (ou fechar o aquário) antes de plantar devolve a moeda. A planta passa por broto, folhas e botão e floresce em 4 dias. Passando o mouse nela, o painel mostra em que dia ela está. Para arrancar uma planta, clique com o botão direito em cima dela. Os peixes dormem perto das plantas e os tímidos se escondem atrás. Até 6 plantas.
 - **Roda d'água:** fica sobre a coluna da pedra de bolhas e gira com a corrente; quem sobe na corrente empurra e ela gira mais rápido. Só dá para comprar depois da pedra.
 - **Pista de corrida:** duas boias nas pontas. De vez em quando os peixes mais rápidos apostam corrida sozinhos, e o vencedor ganha uma coroinha ♛. No menu **Corrida** dá para apostar $10 num peixe (se ele ganhar, a aposta dobra) ou só assistir. Se a corrida for cancelada, a aposta volta.
 - **Plâncton que brilha:** em algumas noites (mais vezes com o farol), pontinhos azuis aparecem por alguns minutos e os peixes acordados caçam. O facho do farol atrai o plâncton. Depois de comprados, você posiciona com o mouse.
