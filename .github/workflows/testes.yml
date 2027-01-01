@@ -29,6 +29,13 @@ jobs:
         run: python janela_windows.py
       - name: Mede o custo de cada camada num aquário largo
         run: python bench_windows.py
+      - name: Tela em 1920x1080 (temporario)
+        if: startsWith(github.ref_name, 'teste-otim')
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Get-DisplayResolution
       - name: Aquario pesado, variantes (temporario)
         if: startsWith(github.ref_name, 'teste-otim')
         shell: bash
