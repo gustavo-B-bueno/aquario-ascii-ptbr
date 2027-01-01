@@ -49,7 +49,7 @@ The menu stays open after you tick an option, so you can change several things i
 
 ## The fish
 
-Up to **12 fish**, of 7 species:
+Up to **20 fish**, of 16 species:
 
 | Species | Price | Special |
 | --- | --- | --- |

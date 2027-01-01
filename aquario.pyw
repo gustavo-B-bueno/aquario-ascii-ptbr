@@ -31,7 +31,7 @@ import zlib
 from functools import lru_cache
 from pathlib import Path
 
-VERSAO = "1.19.0"                  # suba a cada envio ao GitHub: e o que o atualizador compara
+VERSAO = "1.20.0"                  # suba a cada envio ao GitHub: e o que o atualizador compara
 REPOSITORIO = "gustavo-B-bueno/aquario-ascii-ptbr"
 AUTOR, LICENCA = "Gustavo B. Bueno", "PolyForm Noncommercial 1.0.0"
 
@@ -70,7 +70,7 @@ XP_POR_FLOCO = 5
 SACIEDADE_POR_FLOCO = 12
 FASES = [(0, "alevino"), (40, "filhote"), (120, "jovem"),
          (280, "adulto"), (560, "grande"), (1000, "gigante")]
-MAX_PEIXES = 12
+MAX_PEIXES = 20
 HORA_DORMIR, HORA_ACORDAR = 23, 6
 
 PASTA = Path(os.environ.get("AQUARIO_PASTA") or Path.home() / ".aquario-ascii")
@@ -334,9 +334,17 @@ ESPECIES = {
     "axolote": ("Axolote", 55, .9, .55, False, "sempre sorrindo, já nasce manso"),
     "celacanto": ("Celacanto", 75, 1.05, .7, False, "fóssil vivo, fica de cabeça para baixo"),
     "voador": ("Peixe-voador", 65, .9, 1.3, True, "salta e plana fora da água"),
-    "anjo": ("Peixe-anjo", 55, 1.0, .6, True, "desliza perto das algas")}
-FOSSEIS = {"tiktaalik", "nautilo", "celacanto"}       # o trio da conquista "Museu vivo"
-ESPECIAIS = {"tiktaalik", "axolote", "nautilo", "moreia", "celacanto", "voador"}
+    "anjo": ("Peixe-anjo", 55, 1.0, .6, True, "desliza perto das algas"),
+    "plesio": ("Plesiossauro", 90, 1.0, .5, False, "pescoço longo, sobe a cabeça para respirar")}
+FOSSEIS = {"tiktaalik", "nautilo", "celacanto", "plesio"}   # os fosseis vivos da conquista "Museu vivo"
+ESPECIAIS = {"tiktaalik", "axolote", "nautilo", "moreia", "celacanto", "voador", "plesio"}
+# tons da paleta: nome, saturacao, luz (a cauda muda um pouco de cor, como sempre)
+TONS = {"vivo": ("Vivo", 1.0, .60), "pastel": ("Pastel", .55, .76), "escuro": ("Escuro", .9, .42),
+        "neon": ("Neon", 1.0, .68)}
+# cores especiais: nome, matiz, saturacao, luz (quase a mesma cor da cabeca ate a cauda)
+CORES_ESPECIAIS = {"branco": ("Branco", .58, .05, .88), "prata": ("Prata", .58, .08, .68),
+                   "grafite": ("Grafite", .6, .1, .38), "dourado": ("Dourado", .12, .85, .6),
+                   "cobre": ("Cobre", .06, .65, .5), "rose": ("Rosé", .97, .45, .75)}
 
 
 @lru_cache(maxsize=512)
@@ -360,6 +368,14 @@ def arte_peixe(especie, corpo, n, inflado, quadro):
         return (" .---. ", "( °_° )") + (pernas if quadro else pernas[::-1])[:1 + (n >= 2)]
     if especie == "espada":
         return (">>" + "=" * (n + 1) + "°>" + "-" * (2 + n // 2),)
+    if especie == "plesio":                   # pescoco esticado para a frente; nadadeiras remando
+        corpo_ = " ~=<(" + "#" * (n // 2 + 3) + ")=-'"
+        pescoco = " " * (len(corpo_) - 3) + "____.-°>"
+        nad = [" "] * len(corpo_)
+        for k in (int(len(corpo_) * .3), int(len(corpo_) * .62)):
+            nad[k:k + 2] = "\\\\" if quadro else "//"
+        w = len(pescoco)
+        return (pescoco, corpo_.ljust(w), "".join(nad).ljust(w))
     if especie == "tiktaalik":                # perninhas que alternam ao andar
         c = ">~" + "=:" * (n // 2 + 1) + "_°_>"
         pernas = [" "] * len(c)
@@ -567,7 +583,7 @@ CONTAS = ("flocos", "carinhos", "focos", "limpezas", "podas", "filhotes", "lenda
           "planctons", "corridas", "apostas", "correntes", "tuneis", "badaladas", "ovinhos", "festas", "truques", "cartoes")
 # nome, descricao, secreta, teste
 CONQUISTAS = {
-    "museu": ("Museu vivo", "tiktaalik, náutilo e celacanto juntos", False,
+    "museu": ("Museu vivo", "tiktaalik, náutilo, celacanto e plesiossauro juntos", False,
               lambda a: FOSSEIS <= {p.especie for p in a.peixes}),
     "plancton": ("Noite brilhante", "viu o plâncton brilhar", False, lambda a: a.contas["planctons"] >= 1),
     "elevador": ("Elevador de bolhas", "10 subidas na corrente de bolhas", False,
@@ -623,6 +639,8 @@ class Peixe:
         d = d if isinstance(d, dict) else {}
         self.nome = str(d.get("nome") or random.choice(NOMES))[:14]
         self.matiz = _numero(d.get("matiz"), random.random(), 0, 1)
+        self.tom = d.get("tom") if d.get("tom") in TONS or d.get("tom") in CORES_ESPECIAIS else "vivo"
+        self.matiz2 = _numero(d.get("matiz2"), 0, 0, 1) if d.get("matiz2") is not None else None   # cor da cauda
         self.corpo = d.get("corpo") if d.get("corpo") in CORPOS else random.choice(CORPOS)
         e = d.get("especie")
         self.especie = e if isinstance(e, str) and e in ESPECIES else "comum"
@@ -688,7 +706,18 @@ class Peixe:
     def dados(self):
         return {k: getattr(self, k) for k in
                 ("id", "nome", "especie", "jeito", "matiz", "corpo", "xp", "saciedade", "humor", "ajuste", "nasceu",
-                 "lendario", "pais", "pais_id", "amigos", "confianca", "ult_carinho", "prefere", "festa", "truques", "momentos")}
+                 "lendario", "pais", "pais_id", "amigos", "confianca", "ult_carinho", "prefere", "festa", "truques", "momentos",
+                 "tom", "matiz2")}
+
+    def cor_de(self, rabo, faixa=.13):
+        """(matiz, saturacao, luz) de um ponto do corpo; rabo 1 e a ponta da cauda."""
+        if self.tom in CORES_ESPECIAIS:
+            h, s, l = CORES_ESPECIAIS[self.tom][1:]
+            return h + rabo * .02, s, l
+        s, l = TONS[self.tom][1:]
+        if self.matiz2 is not None:           # degrade: da cor da cabeca para a da cauda
+            return self.matiz + ((self.matiz2 - self.matiz + .5) % 1 - .5) * rabo, s, l
+        return self.matiz + rabo * faixa, s, l
 
     @property
     def fase(self):
@@ -760,7 +789,7 @@ def epoca(quando=None, sul=True):
 
 def codigo_peixe(p):
     """O peixe vira um texto que pode ser colado no aquario de outra pessoa."""
-    dados = {k: getattr(p, k) for k in ("nome", "especie", "jeito", "matiz", "corpo", "lendario")}
+    dados = {k: getattr(p, k) for k in ("nome", "especie", "jeito", "matiz", "corpo", "lendario", "tom", "matiz2")}
     corpo = base64.urlsafe_b64encode(zlib.compress(json.dumps(dados).encode())).decode().rstrip("=")
     return "AQ1.%s.%06x" % (corpo, zlib.crc32(corpo.encode()) & 0xFFFFFF)
 
@@ -1399,6 +1428,7 @@ class Aquario:
         self.roda_ang, self.roda_vel, self.prox_coluna, self.aceso = 0.0, 1.2, 0.0, False
         self.perola, self.badalo, self.prox_vapor, self.frio = False, 0.0, 0.0, False
         self.bolo = None                      # aniversario em andamento: {"peixe", "x", "fim"}
+        self.semente_mao = None               # (x, y) da semente que segue o mouse
         # caracol: posicao no caminho pelo vidro e pelo fundo; camarao: x, alvo, pulo
         self.caracol_u, self.camarao = random.uniform(0, 50), [LARGURA * .6, LARGURA * .6, 0.0]
         # o mouse: velocidade, ha quanto tempo esta parado e sustos por sacudir
@@ -1540,6 +1570,7 @@ class Aquario:
                         "matiz": _numero(o.get("matiz"), .5, 0, 1), "corpo": o.get("corpo"),
                         "especie": o.get("especie"), "jeito": o.get("jeito"),
                         "lendario": o.get("lendario") is True, "pais": str(o.get("pais") or ""),
+                        "tom": o.get("tom"), "matiz2": o.get("matiz2"),
                         "pais_id": [x for x in o.get("pais_id", []) if isinstance(x, str)][:2]
                         if isinstance(o.get("pais_id"), list) else []}
 
@@ -1668,6 +1699,15 @@ class Aquario:
             if random.random() < dt / 70:
                 p.respira = t + 5
             return andar_no_fundo(2.6)
+        if esp == "plesio":                   # nada devagar; de vez em quando leva a cabeca ate a superficie
+            if t < p.respira:
+                topo = .9 + self.nivel + p.alto(self.terminal)
+                if p.y < topo + .6 and random.random() < dt * 3:
+                    self.bolhas.append([p.x + p.lado * meio, topo - 1.2, random.random() * 6, .2])
+                return (p.x + p.lado * 2, topo), 3.0
+            if random.random() < dt / 90:
+                p.respira = t + 6
+            return None
         if esp == "axolote":                  # anda devagar no fundo (o mouse ainda atrai: e manso)
             return None if self.cursor else andar_no_fundo(1.8)
         if esp == "nautilo":                  # de ré, em impulsos; de dia no fundo, de noite em cima
@@ -1962,23 +2002,46 @@ class Aquario:
         """0 (semente) a 1 (adulta, com flor), ao longo de 4 dias."""
         return limitar((time.time() - pl["plantou"]) / 86400 / 4, 0, 1)
 
-    def plantar(self, x):
+    def plantar(self, x, y=None):
+        """A semente afunda de onde o mouse estava ate a areia e so entao brota."""
         if len(self.plantas) >= MAX_PLANTAS:
             return False
+        y = limitar(CHAO - 3 if y is None else y, 2 + self.nivel, CHAO - .45)
+        queda = (CHAO - .45 - y) / 5
+        self.efeito(x, y, "°", .1, 0, 5, queda)
         self.plantas.append({"x": round(limitar((x - 1.5) / max(1, LARGURA - 3), 0, 1), 3),
-                             "plantou": time.time(), "sorteio": random.randrange(1000)})
-        for _ in range(4):
-            self.efeito(x, CHAO - .6, random.choice(".,'"), .1, random.uniform(-1.5, 1.5), -1.2, .7)
+                             "plantou": time.time() + queda, "sorteio": random.randrange(1000)})
         self.salvar()
         return True
+
+    def altura_planta(self, pl):
+        """Quantas linhas a planta ocupa agora (0 enquanto a semente cai)."""
+        g = self.crescimento(pl)
+        if time.time() < pl["plantou"]:
+            return 0
+        if g < .3:
+            return 1
+        return 2 + round((g - .3) / .7 * (max(2, min(6, round(CHAO * .35))) - 2))
+
+    def planta_em(self, x, y):
+        """A planta sob o ponto (x, y), se houver."""
+        for pl in reversed(self.plantas):
+            alt = self.altura_planta(pl)
+            if alt and abs(x - self.x_planta(pl)) < 1.6 and CHAO - .4 - alt - .6 < y < CHAO + .6:
+                return pl
+        return None
 
     def comprar_semente(self):
         return len(self.plantas) < MAX_PLANTAS and self.gastar(PRECO_SEMENTE)
 
-    def arrancar_planta(self):
-        if self.plantas:
+    def arrancar_planta(self, pl=None):
+        if pl in self.plantas:
+            self.plantas.remove(pl)
+        elif self.plantas and pl is None:
             self.plantas.pop()
-            self.salvar()
+        else:
+            return
+        self.salvar()
 
     def caminho_caracol(self):
         """O caracol sobe e desce pelo vidro dos lados e atravessa o fundo, ida e volta."""
@@ -2670,7 +2733,7 @@ class Aquario:
     def vagas(self):
         return MAX_PEIXES - len(self.peixes) - bool(self.ovo)
 
-    def comprar_peixe(self, especie="comum", matiz=None, corpo=None, nome=None):
+    def comprar_peixe(self, especie="comum", matiz=None, corpo=None, nome=None, tom=None, matiz2=None):
         """Sem matiz/corpo/nome e a "Surpresa"; com eles, o peixe escolhido na janelinha."""
         if self.vagas() <= 0 or not self.gastar(ESPECIES[especie][1]):
             return None
@@ -2678,7 +2741,8 @@ class Aquario:
             matiz = max((random.random() for _ in range(30)), key=lambda h: min(
                 (min(abs(h - p.matiz), 1 - abs(h - p.matiz)) for p in self.peixes), default=1))
             matiz = {"palhaco": .05, "cascudo": .09}.get(especie, matiz)
-        d = {"nome": (nome or "").strip()[:14] or self._nome_livre(), "matiz": matiz, "especie": especie}
+        d = {"nome": (nome or "").strip()[:14] or self._nome_livre(), "matiz": matiz, "especie": especie,
+             "tom": tom, "matiz2": matiz2}
         if corpo in CORPOS:
             d["corpo"] = corpo
         return self._chegar(Peixe(d), "loja")
@@ -2717,7 +2781,7 @@ class Aquario:
             return tr("Código inválido. Confira se copiou tudo.")
         if self.vagas() <= 0:
             return tr("O aquário está cheio.")
-        p = Peixe({k: d.get(k) for k in ("nome", "especie", "jeito", "matiz", "corpo", "lendario")})
+        p = Peixe({k: d.get(k) for k in ("nome", "especie", "jeito", "matiz", "corpo", "lendario", "tom", "matiz2")})
         p.saciedade, p.y = 70.0, 2.5            # chega como alevino, bem alimentado
         self.contas["presentes"] += 1
         self.festa(p.x, p.y)
@@ -2775,6 +2839,7 @@ class Aquario:
                     "matiz": (a.matiz + dif * random.uniform(.2, .8) + random.gauss(0, .03)) % 1,
                     "corpo": puxou.corpo, "especie": puxou.especie,
                     "jeito": random.choice((a.jeito, b.jeito)), "lendario": random.random() < chance,
+                    "tom": random.choice((a.tom, b.tom)), "matiz2": random.choice((a.matiz2, b.matiz2)),
                     "pais": tr("%s e %s") % (a.nome, b.nome), "pais_id": [a.id, b.id]}
         self.ultimo_ovo = time.time()
         for p in (a, b):
@@ -2786,7 +2851,7 @@ class Aquario:
         o, self.ovo = self.ovo, None
         p = Peixe({"nome": self._nome_livre(), "matiz": o["matiz"], "corpo": o["corpo"],
                    "especie": o.get("especie"), "jeito": o.get("jeito"), "lendario": o["lendario"], "pais": o["pais"],
-                   "pais_id": o.get("pais_id", [])})
+                   "pais_id": o.get("pais_id", []), "tom": o.get("tom"), "matiz2": o.get("matiz2")})
         p.x, p.y = 1 + o["x"] * (LARGURA - 2), CHAO - 1.2
         self.contas["filhotes"] += 1
         self.contas["lendarios"] += p.lendario
@@ -3583,6 +3648,11 @@ class Aquario:
         sec("visita")
         if self.visita:
             self._desenhar_visita(r, luz)
+        sec("semente")
+        if self.semente_mao:
+            sx, sy = self.semente_mao
+            r.car(sx, CHAO - .45, ",", cor(.3, .5, .4 * luz), 1.0)      # onde vai brotar
+            r.car(sx, sy, "°", cor(.1, .65, .8), 1.15, True)
         sec("ovinhos")
         if self.pascoa_agora():               # meio escondidos atras das algas
             for i, (ox, h) in enumerate(self.lugares_ovinhos()):
@@ -3921,17 +3991,34 @@ class Aquario:
                     r.car(mx - .5 + k, my - .4, ch, cor(q.matiz, .45, .5 * luz), .9)
 
     def _desenhar_planta(self, r, pl, luz):
-        """Planta que voce plantou: cresce ao longo de 4 dias e floresce."""
+        """Planta que voce plantou: broto, folhas, botao e flor, ao longo de 4 dias."""
+        alt = self.altura_planta(pl)
+        if not alt:
+            return                            # a semente ainda esta afundando
         x, g, s = self.x_planta(pl), self.crescimento(pl), pl["sorteio"]
-        alt = 1 + round(g * min(6, CHAO * .35))
-        h = (.28, .33, .42, .8)[s % 4]
+        h = (.27, .31, .36, .4)[s % 4]                  # folhas: verdes diferentes
+        flor = (.92, .14, .78, .02)[s // 4 % 4]         # rosa, amarela, roxa ou vermelha
+        if alt == 1:                          # broto: "," e depois "v"
+            r.car(x, CHAO - .45, "," if g < .12 else "v", cor(h, .8, .62 * luz), 1.0, True)
+            return
         for j in range(alt):
             o = math.sin(self.t * 1.1 + s - j * .5) * min(.12 * (j + 1), .8)
             ax, ay = x + o, CHAO - .4 - j * .92
-            r.car(ax, ay, "|" if j < alt - 1 or g < 1 else "*",
-                  cor(.92 if j == alt - 1 and g >= 1 else h, .75, (.38 + .3 * j / alt) * luz), 1.0, True)
-            if 0 < j < alt - 1 or (j == alt - 1 and g < 1 and j):
-                r.car(ax + (-.9 if j % 2 else .9), ay, "(" if j % 2 else ")", cor(h, .8, .5 * luz), 1.0, True)
+            topo = j == alt - 1
+            if topo and g >= 1:
+                ch, c = "*", cor(flor, .85, .72 * luz)
+            elif topo and g >= .7:
+                ch, c = "o", cor(flor, .5, .55 * luz)   # botao
+            elif topo:
+                ch, c = "v", cor(h, .8, .62 * luz)
+            else:
+                ch, c = "|", cor(h, .7, (.38 + .25 * j / alt) * luz)
+            r.car(ax, ay, ch, c, 1.0, True)
+            if topo and g >= 1:               # petalas em volta da flor
+                for dx, pe in ((-.9, "("), (.9, ")")):
+                    r.car(ax + dx, ay, pe, cor(flor, .7, .6 * luz), 1.0, True)
+            elif 0 < j < alt - 1:
+                r.car(ax + (-.9 if j % 2 else .9), ay, "}" if j % 2 else "{", cor(h, .85, .55 * luz), 1.0, True)
 
     @staticmethod
     def _figura(r, linhas, x, y, h, luz, virada=False):
@@ -4044,17 +4131,20 @@ class Aquario:
                 elif p.especie == "palhaco" and ch == "|":
                     c = cor(.55, .25, .9 * luz)         # listras brancas
                 else:
-                    c = cor(matiz + rabo * faixa + .02 * math.sin(self.t * 2 + i),
-                            sat, (.60 + .08 * math.sin(self.t * 3 - i * .8)) * luz)
+                    h0, s0, l0 = (matiz + rabo * faixa, 1.0, .6) if p.lendario else p.cor_de(rabo)
+                    c = cor(h0 + .02 * math.sin(self.t * 2 + i),
+                            sat * s0, (l0 + .08 * math.sin(self.t * 3 - i * .8)) * luz)
                 x = p.x + (i - (n - 1) / 2) * passo * sentido + balanco + tremor
                 y = p.y + onda + self.som * .9 * math.sin(self.t * 7 + p.matiz * 6) + (j - (alt - 1) / 2) * desce
                 ch = ch.translate(ESPELHO) if virado else ch
                 if halo:
-                    r.car(x, y, ch, cor(matiz + rabo * faixa, .85, .17 * min(luz, 1)), p.tam * 1.45)
+                    r.car(x, y, ch, cor(p.cor_de(rabo)[0] if not p.lendario else matiz + rabo * faixa, .85,
+                                        .17 * min(luz, 1)), p.tam * 1.45)
                     continue
                 r.car(x, y, ch, c, p.tam, True)
                 if p.fase >= 3 and not self.terminal and alt == 1 and i == n // 2 and p.especie != "cascudo":
-                    c2 = cor(matiz + .12, sat, .55 * luz)
+                    h2, s2, l2 = p.cor_de(.5)
+                    c2 = cor(h2 + .06, sat * s2, (l2 - .05) * luz)
                     r.car(x, y - .55 * p.tam, "\\" if virado else "/", c2, p.tam * .6, True)
                     r.car(x, y + .6 * p.tam, "/" if virado else "\\", c2, p.tam * .5, True)
         if p.lendario and not halo and int(self.t * 2 + p.matiz * 9) % 3 == 0:
@@ -4714,12 +4804,18 @@ class Janela:
     def peixe_do_mouse(self):
         """Peixe sob o mouse (o painel mostra os dados dele enquanto o mouse estiver em cima)."""
         h = getattr(self, "hover", None)
-        return h[0] if h and h[0] in self.aq.peixes else None
+        return h[0] if h and isinstance(h[0], Peixe) and h[0] in self.aq.peixes else None
+
+    def planta_do_mouse(self):
+        h = getattr(self, "hover", None)
+        return h[0] if h and isinstance(h[0], dict) and h[0] in self.aq.plantas else None
 
     def contar_linhas(self):
         vista = getattr(self, "vista", "aquario")
         if self.peixe_do_mouse() or (vista == "peixe" and self.foco in self.aq.peixes):
             return 4
+        if self.planta_do_mouse():
+            return 3
         if vista == "lista":
             return 1 + self.linhas_lista()[0]
         return 3 + bool(self.aq.config["cidade"]) + (self.aq.cpu is not None)
@@ -4727,7 +4823,8 @@ class Janela:
     def linhas_lista(self):
         """(linhas por pagina, colunas, peixes por pagina) da lista de peixes."""
         livre = (self.h - self.barra - self.py) / (1.2 * self.pui.ch) - 1.6
-        colunas = max(1, min(3, int((self.pcol - 1) // 23)))
+        estreita = 15 if len(self.aq.peixes) > 12 else 23      # com muitos peixes, colunas mais estreitas
+        colunas = max(1, min(3, int((self.pcol - 1) // estreita)))
         linhas = max(1, min(math.ceil(len(self.aq.peixes) / colunas), int(livre)))
         return linhas, colunas, linhas * colunas
 
@@ -4843,6 +4940,7 @@ class Janela:
             a, b = t.canto_relogio(*aq.config["pos_relogio"])
             ret = a - 1, b - .7, a + t.REL_L, b + t.rel_a + .7
         elif self.movendo == "semente":
+            aq.semente_mao = (x, y)           # a semente aparece na ponta do mouse
             ret = x - 1, CHAO - 3, x + 1, CHAO
         else:
             larg = len(ENFEITES[self.movendo][3][0])
@@ -4864,7 +4962,8 @@ class Janela:
             return self.fechar_menu()
         if self.movendo:                      # este clique larga o que estava no mouse
             if self.movendo == "semente":
-                self.aq.plantar(self.celula(e)[0])
+                self.aq.plantar(*self.celula(e))
+                self.aq.semente_mao = None
             self.movendo = None
             self.aq.salvar()
             return
@@ -4982,10 +5081,30 @@ class Janela:
             self.aq.redimensionar(self.foco, .1 if nome == "+" else -.1)
 
     # -- menu
+    def cancelar_semente(self):
+        """Desistiu de plantar: a semente volta a ser moeda."""
+        if self.movendo == "semente":
+            self.movendo = None
+            self.aq.semente_mao = None
+            self.aq.moedas += PRECO_SEMENTE
+            self.aq.avisar(tr("Semente devolvida: +$%d") % PRECO_SEMENTE)
+            self.aq.salvar()
+            return True
+        return False
+
     def menu(self, e, caminho=None):
         """Monta o menu. Com caminho (indices dos submenus abertos), redesenha no lugar."""
         aq, cfg = self.aq, self.aq.config
         p = self.foco
+        if caminho is None and self.cancelar_semente():     # botao direito com a semente: desiste
+            return
+        planta = None
+        if e is not None and caminho is None:
+            try:
+                planta = aq.planta_em(*self.celula(e))
+            except (AttributeError, TypeError):
+                planta = None
+        self.planta_menu = planta if caminho is None else getattr(self, "planta_menu", None)
 
         def liga(chave, a=True, b=False):
             return lambda: self.mudar(chave, b if cfg[chave] == a else a)
@@ -5028,6 +5147,8 @@ class Janela:
             item(m, tr("Limpar a água (%d%% suja)") % aq.sujeira, aq.limpar)
         if aq.mato >= 5:
             item(m, tr("Podar as algas (%d%% altas)") % aq.mato, aq.podar)
+        if self.planta_menu in aq.plantas:    # clicou com o botao direito em cima de uma planta
+            item(m, "Arrancar esta planta", lambda pl=self.planta_menu: aq.arrancar_planta(pl), fecha=True)
         nova = self.atualizador.disponivel
         if nova:
             item(m, tr("Instalar a versão %s") % nome_versao(nova[1]), self.instalar, fecha=True)
@@ -5131,6 +5252,7 @@ class Janela:
                 item(c, tr("Mover %s com o mouse") % ENFEITES[k][0].lower(), lambda k=k: setattr(self, "movendo", k))
         if aq.plantas:
             item(c, "Arrancar a planta mais nova", aq.arrancar_planta)
+            item(c, "Para arrancar outra: botão direito em cima dela", None, "disabled")
         if not aq.enfeites and not aq.brinquedos:
             item(c, "Compre na Loja", None, "disabled")
         g.add_separator()
@@ -5801,7 +5923,9 @@ class Janela:
         fonte, fonte_b = (self.familia, 11), (self.familia, 11, "bold")
         caixa = tk.Frame(j, bg=PAINEL, padx=14, pady=10)
         caixa.pack(padx=1, pady=1)
-        estado = {"matiz": random.choice(self.PALETA), "corpo": random.choice(CORPOS), "quadro": 0}
+        estado = {"matiz": random.choice(self.PALETA), "corpo": random.choice(CORPOS), "quadro": 0,
+                  "tom": "vivo", "matiz2": None, "pinta": "corpo"}
+        amostra = Peixe({"matiz": estado["matiz"]})          # so para calcular as cores da previa
         tk.Label(caixa, text=tr("Novo %s") % tr(nome_esp).lower(), font=fonte_b, bg=PAINEL,
                  fg="#f0b84a").pack(anchor="w")
         tela = tk.Canvas(caixa, width=320, height=90, bg="#0b1d2e", highlightthickness=0, bd=0)
@@ -5818,8 +5942,10 @@ class Janela:
                 for i, ch in enumerate(linha):
                     if ch == " ":
                         continue
-                    rabo = 1 - i / max(1, n - 1)
-                    c = cor(.55, .4, .97) if ch == "°" else cor(estado["matiz"] + rabo * .13, 1, .6)
+                    rabo = 1 - i / max(1, n - 1) if alt == 1 else jj / alt
+                    amostra.matiz, amostra.matiz2 = estado["matiz"], estado["matiz2"]
+                    amostra.tom = estado["tom_real"] or (estado["tom"] if estado["tom"] in TONS else "vivo")
+                    c = cor(.55, .4, .97) if ch == "°" else cor(*amostra.cor_de(rabo))
                     y = 45 + (jj - (alt - 1) / 2) * 18 + 3 * math.sin(estado["quadro"] * 1.3 + i * .5)
                     tela.create_text(160 + (i - (n - 1) / 2) * cw, y, text=ch, fill=c, font=fonte_b)
             estado["quadro"] = (estado["quadro"] + 1) % 2
@@ -5831,12 +5957,82 @@ class Janela:
             tk.Label(f, text=tr(rotulo).ljust(7), font=fonte, bg=PAINEL, fg="#7f9bb8").pack(side="left")
             return f
 
-        f = linha("Cor")
-        for h in self.PALETA + [None]:
-            q = tk.Label(f, text="?" if h is None else "  ", font=fonte_b, bg=cor(h, 1, .55) if h is not None else "#25435e",
-                         fg="#ffffff", cursor="hand2", padx=2)
-            q.pack(side="left", padx=1)
-            q.bind("<Button-1>", lambda e, h=h: estado.update(matiz=random.random() if h is None else h))
+        def abas(rotulo, opcoes, chave, ao_mudar=None):
+            """Fileira de botoes em que so um fica marcado."""
+            f = linha(rotulo)
+            botoes = {}
+            for k, texto in opcoes:
+                b = tk.Label(f, text=" %s " % tr(texto), font=fonte_b, bg="#173c58", fg="#cfe6f7", cursor="hand2")
+                b.pack(side="left", padx=2)
+                botoes[k] = b
+
+                def marca(e, k=k):
+                    estado[chave] = k
+                    for kk, bb in botoes.items():
+                        bb.configure(bg="#1f5a82" if kk == k else "#173c58")
+                    if ao_mudar:
+                        ao_mudar()
+                b.bind("<Button-1>", marca)
+            botoes[estado[chave]].configure(bg="#1f5a82")
+            return botoes
+
+        quadrados = tk.Frame(caixa, bg=PAINEL)
+
+        def montar_cores():
+            for w in quadrados.winfo_children():
+                w.destroy()
+            if estado["tom"] == "especial":
+                cores = [(k, cor(*CORES_ESPECIAIS[k][1:])) for k in CORES_ESPECIAIS]
+                fileiras = [cores]
+            else:
+                _, sat, luz_ = TONS[estado["tom"]]
+                cores = [(i / 24, cor(i / 24, sat, luz_)) for i in range(24)]
+                fileiras = [cores[:12], cores[12:]]
+            for n_f, fileira in enumerate(fileiras):
+                f = tk.Frame(quadrados, bg=PAINEL)
+                f.pack(anchor="w", pady=1)
+                tk.Label(f, text="".ljust(7), font=fonte, bg=PAINEL).pack(side="left")
+                for k, c in fileira:
+                    q = tk.Label(f, text="  ", font=fonte_b, bg=c, cursor="hand2", padx=2)
+                    q.pack(side="left", padx=1)
+                    q.bind("<Button-1>", lambda e, k=k: escolher_cor(k))
+                    if isinstance(k, str):
+                        tk.Label(f, text=tr(CORES_ESPECIAIS[k][0]), font=fonte, bg=PAINEL,
+                                 fg="#7f9bb8").pack(side="left", padx=(2, 8))
+                if n_f == len(fileiras) - 1:
+                    q = tk.Label(f, text="?", font=fonte_b, bg="#25435e", fg="#ffffff", cursor="hand2", padx=4)
+                    q.pack(side="left", padx=(6, 1))
+                    q.bind("<Button-1>", lambda e: escolher_cor(None))
+
+        def escolher_cor(k):
+            if isinstance(k, str):            # cor especial: uma cor so, sem degrade
+                estado["tom_real"], estado["matiz"] = k, CORES_ESPECIAIS[k][1]
+                return
+            h = random.random() if k is None else k
+            estado["tom_real"] = None
+            if estado["pinta"] == "cauda":
+                estado["matiz2"] = h
+            else:
+                estado["matiz"] = h
+
+        estado["tom_real"] = None
+
+        def mudou_tom():
+            estado["tom_real"] = None
+            montar_cores()
+        abas("Tom", [("vivo", "Vivo"), ("pastel", "Pastel"), ("escuro", "Escuro"), ("neon", "Neon"),
+                     ("especial", "Especiais")], "tom", mudou_tom)
+        tk.Label(caixa, text=tr("Cor").ljust(7), font=fonte, bg=PAINEL, fg="#7f9bb8").pack(anchor="w")
+        quadrados.pack(anchor="w")
+        montar_cores()
+
+        def mudou_pinta():
+            if estado["pinta"] == "igual":
+                estado["matiz2"], estado["pinta"] = None, "corpo"
+                for kk, bb in pinta.items():
+                    bb.configure(bg="#1f5a82" if kk == "corpo" else "#173c58")
+        pinta = abas("Pintar", [("corpo", "Corpo"), ("cauda", "Cauda"), ("igual", "Cauda Igual")], "pinta",
+                     mudou_pinta)
         if especie == "comum":                # so o peixinho tem formatos de corpo
             f = linha("Corpo")
             botoes = {}
@@ -5863,7 +6059,9 @@ class Janela:
             j.destroy()
 
         def comprar(e=None):
-            p = aq.comprar_peixe(especie, estado["matiz"], estado["corpo"] if especie == "comum" else None, nome.get())
+            tom = estado["tom_real"] or (estado["tom"] if estado["tom"] in TONS else "vivo")
+            p = aq.comprar_peixe(especie, estado["matiz"], estado["corpo"] if especie == "comum" else None, nome.get(),
+                                 tom, None if tom in CORES_ESPECIAIS else estado["matiz2"])
             if p:
                 self.foco = p
             fechar()
@@ -6073,6 +6271,8 @@ class Janela:
         livre = dentro and not self.arrasto and my > self.pfim and y < CHAO
         self.aq.cursor = (x, y) if livre else None
         sob = self.aq.perto(x, y, .6) if livre and not self.movendo else None
+        if not sob and livre and not self.movendo:
+            sob = self.aq.planta_em(x, y)     # ou da planta
         if sob:                               # mouse em cima de um peixe: o painel mostra ele
             self.hover = (sob, time.time())
         elif getattr(self, "hover", None) and (time.time() - self.hover[1] > .7 or not dentro):
@@ -6482,6 +6682,8 @@ class Janela:
         sob = self.peixe_do_mouse()
         if sob:
             self.info_peixe(y0, sob)
+        elif self.planta_do_mouse():
+            self.info_planta(y0, self.planta_do_mouse())
         else:
             {"aquario": self.info_aquario, "lista": self.info_lista, "peixe": self.info_peixe}[vista](y0)
         t = self.pui
@@ -6569,7 +6771,8 @@ class Janela:
                               lambda: setattr(self, "pagina", (self.pagina + 1) % paginas))
         rotulo = tr("[▲ Fechar]")
         self.botao_painel(col - 1.5 - len(rotulo), y, rotulo, lambda: self.ir_vista("aquario"))
-        largura = 8 if (col - 2) / colunas >= 23 else 5
+        espaco = (col - 2) / colunas
+        largura = 8 if espaco >= 23 else 5 if espaco >= 18 else 3
         for k, p in enumerate(aq.peixes[self.pagina * por_pagina:(self.pagina + 1) * por_pagina]):
             x, yy = 1.5 + (k % colunas) * ((col - 2) / colunas), y + 1.2 * (1 + k // colunas)
             nome = p.nome[:7]
@@ -6579,6 +6782,21 @@ class Janela:
             bem = (p.saciedade + p.humor) / 2
             self.medidor(x + 7, yy, "", bem, .38, largura, pct=False, lr=1)
             t.txt(x + 9 + largura, yy, self.sinal(p), self.APAGADO)
+
+    def info_planta(self, y0, pl):
+        t, aq, col = self.pui, self.aq, self.pcol
+        g = aq.crescimento(pl)
+        y = y0 + .75
+        etapa = (tr("Broto") if g < .3 else tr("Crescendo") if g < .7 else tr("Com Botão") if g < 1
+                 else tr("Florida"))
+        t.txt(1.5, y, tr("Planta"), "#7fd98a")
+        t.txt(1.5 + len(tr("Planta")), y, " · " + etapa, self.APAGADO)
+        dias = min(4, int(max(0, time.time() - pl["plantou"]) // 86400))
+        larg = int(max(4, min(14, col - 30)))
+        self.medidor(1.5, y + 1.2, tr("Crescimento"), g * 100, .33, larg)
+        t.txt(1.5 + len(tr("Crescimento")) + 1 + larg + 6, y + 1.2,
+              tr("Florida") if g >= 1 else tr("Dia %d de 4") % (dias + 1), self.APAGADO)
+        t.txt(1.5, y + 2.4, tr("Botão direito em cima dela: arrancar"), self.APAGADO)
 
     def info_peixe(self, y0, p=None):
         t, aq, col = self.pui, self.aq, self.pcol
@@ -6633,6 +6851,8 @@ class Janela:
         self.mudar("painel_tam", opcoes[int(i)])
 
     def sair(self):
+        if self.movendo == "semente":         # fechou sem plantar: devolve a moeda
+            self.aq.moedas += PRECO_SEMENTE
         self.aq.salvar()
         if self.bandeja:
             self.bandeja.fechar()
@@ -6806,6 +7026,15 @@ EN.update({
     "Peixe-voador": "Flying fish", "salta e plana fora da água": "jumps and glides out of the water",
     "Peixe-anjo": "Angelfish", "desliza perto das algas": "glides near the plants",
     "Navio naufragado": "Shipwreck", "Espelho": "Mirror",
+    "Plesiossauro": "Plesiosaur", "pescoço longo, sobe a cabeça para respirar": "long neck, lifts its head to breathe",
+    "tiktaalik, náutilo, celacanto e plesiossauro juntos": "tiktaalik, nautilus, coelacanth and plesiosaur together",
+    "Vivo": "Bright", "Pastel": "Pastel", "Escuro": "Dark", "Neon": "Neon", "Especiais": "Special", "Tom": "Tone",
+    "Pintar": "Paint", "Corpo": "Body", "Cauda": "Tail", "Cauda Igual": "Same Tail", "Branco": "White",
+    "Prata": "Silver", "Grafite": "Graphite", "Dourado": "Gold", "Cobre": "Copper", "Rosé": "Rosé",
+    "Semente devolvida: +$%d": "Seed refunded: +$%d", "Arrancar esta planta": "Pull out this plant",
+    "Para arrancar outra: botão direito em cima dela": "To pull out another: right-click on it",
+    "Broto": "Sprout", "Crescendo": "Growing", "Com Botão": "Budding", "Florida": "In bloom", "Planta": "Plant",
+    "Dia %d de 4": "Day %d of 4", "Botão direito em cima dela: arrancar": "Right-click on it: pull out",
     "Amigo: %s": "Friend: %s", "Prefere %s": "Likes %s", "Cuida de %s": "Guards the %s",
     "dar uma volta": "do a loop", "saltar": "jump", "desenhe um círculo com o mouse perto dele": "draw a circle with the mouse near it",
     "clique duas vezes nele": "double-click it", "Adestrador": "Trainer", "um peixe aprendeu um truque": "a fish learned a trick",
