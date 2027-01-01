@@ -27,6 +27,12 @@ class Base(unittest.TestCase):
         sem_rede = mock.patch.object(aq.Clima, "manter", lambda *a: None)   # testes nunca usam a internet
         sem_rede.start()
         self.addCleanup(sem_rede.stop)
+        # os testes nao dependem da hora em que rodam: sempre de dia, ninguem com sono
+        # (os testes de sono e de noite trocam isso por conta propria)
+        for alvo, valor in ((aq, ("HORA_DORMIR", 25)), (aq, ("HORA_ACORDAR", 0))):
+            trava = mock.patch.object(alvo, *valor)
+            trava.start()
+            self.addCleanup(trava.stop)
         random.seed(1)
         shutil.rmtree(aq.PASTA, ignore_errors=True)
         self.a = aq.Aquario()
@@ -525,7 +531,8 @@ class Vida(Base):
     def test_moedas_do_dia(self):
         a, d = self.a, self.a.diario
         a.peixes = [aq.Peixe({"nome": "A", "xp": 300, "humor": 90}), aq.Peixe({"nome": "B", "xp": 300, "humor": 30})]
-        d["dia"], d["seq"] = a.hoje() - 1, 3     # ontem tambem abriu: quarto dia seguido
+        ontem = time.localtime(time.time() - 86400)     # (na virada do ano, ontem nao e hoje - 1)
+        d["dia"], d["seq"] = ontem.tm_yday + 400 * ontem.tm_year, 3     # ontem tambem abriu: quarto dia seguido
         antes = a.moedas
         a.cuidar_do_dia()
         self.assertEqual(d["seq"], 4)
